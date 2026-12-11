@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Última Señal</title>
+<meta name="claude:search" content="Juego 3D de supervivencia en primera persona en una gran isla invadida por robots, con cinco zonas de clima distinto, cuevas con minerales, una tribu nativa, tormentas y cinemáticas con voces. La historia se divide en tres capítulos: sobrevivir en la isla, escapar de ella derribando una torre antiaérea, y llegar a una ciudad en ruinas casi vacía donde buscas suministros, rescatas sobrevivientes y preparas un barco. Talas, cazas muchos tipos de animales, picas hierro, cobre, oro y cristal, fundes lingotes, fabricas armas, arco y refugio, rompes generadores para abrir zonas y cumples 47 misiones principales y 12 opcionales. Puedes cultivar maíz y zanahorias en huertos, plantar árboles y domar caballos salvajes para recorrer la isla al galope. Guarda la partida para seguir más tarde. Incluye inventario, mapa con zoom y rutas, y menú de pausa; estilo low-poly parecido a un juego de supervivencia o crafting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenso, cinematográfico, de supervivencia; frases cortas en español.
+   IDEA: la radio de emergencia de un superviviente: paneles de lona y metal rayado sobre el bosque.
+   PICTURE: el mundo 3D en sí ocupa toda la pantalla; la HUD sólo lo enmarca.
+   COLOUR and TYPE: verde bosque profundo, brasa naranja de fogata, verde alienígena sólo para el enemigo; Barlow Condensed.
+   LAYOUT: barras arriba a la izquierda, misión arriba a la derecha, inventario abajo al centro. */
+:root{--bg:#0d1714;--panel:rgba(10,18,15,.72);--ink:#eef0e6;--dim:#a9b3a6;--ember:#ff8a3c;--alien:#8dff6a;--blood:#e0413a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .3s}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;z-index:20}
+.ov.on{display:flex}
+h1,h2,.cond{font-family:"Barlow Condensed",sans-serif}
+#start{background:linear-gradient(180deg,rgba(6,10,9,.25),rgba(6,10,9,.85) 70%)}
+#start h1{font-size:clamp(52px,10vw,112px);line-height:.95;margin:0;font-weight:800;letter-spacing:.01em;text-shadow:0 6px 40px rgba(0,0,0,.6)}
+#start .sub{font:600 clamp(18px,2.4vw,24px) "Barlow Condensed";color:var(--ember);margin:8px 0 22px}
+#start p{max-width:560px;color:var(--dim);margin:0 0 26px}
+.btn{font:700 22px "Barlow Condensed";background:var(--ember);color:#1a0d04;border:0;border-radius:6px;padding:12px 34px;min-height:48px;cursor:pointer;box-shadow:0 8px 30px rgba(255,138,60,.35)}
+.btn:hover{filter:brightness(1.1)}.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid rgba(255,255,255,.35);box-shadow:none;font-size:18px;padding:10px 22px;margin-top:12px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;max-width:640px;margin:26px auto 0;font-size:14px;color:var(--dim);text-align:left}
+kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-bottom-width:2px;border-radius:4px;padding:1px 6px;color:var(--ink)}
+.warn{font-size:13px;color:var(--dim);margin-top:18px}
+/* cinemática */
+#cine{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#cine.on{display:block}
+#cine .bar{position:absolute;left:0;right:0;height:11vh;background:#000}
+#cine .bar.t{top:0}#cine .bar.b{bottom:0}
+#subs{position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);width:min(860px,90vw);text-align:center;font:600 clamp(18px,2.6vw,28px) "Barlow Condensed";text-shadow:0 2px 12px #000;transition:opacity .5s}
+#skip{position:absolute;right:20px;top:calc(11vh + 12px);font-size:13px;color:#ccc;pointer-events:auto}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:15;display:flex;align-items:center;justify-content:center;font:700 34px "Barlow Condensed";color:#ddd}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:14}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5}
+#hud.on{display:block}
+.panel{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:8px;backdrop-filter:blur(4px)}
+#stats{position:absolute;left:16px;top:16px;padding:12px 14px;width:230px}
+.st{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font:600 14px "Barlow Condensed";margin:3px 0}
+.meter{height:9px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;width:100%;border-radius:5px;transition:width .15s}
+#clock{font:700 15px "Barlow Condensed";color:var(--dim);margin-top:6px;display:flex;justify-content:space-between}
+#zone{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.3}#zone b{display:block;font:700 15px "Barlow Condensed"}#zone span{color:var(--dim)}#zone .bad{color:#ffb38a}
+.mapctl{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:44px;height:44px;font:700 22px "Barlow Condensed";background:rgba(10,18,15,.85);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:6px;cursor:pointer}.mapctl button.w{font-size:13px}
+.zr{display:grid;grid-template-columns:12px 1fr;gap:8px;align-items:start;font-size:13px;margin-bottom:6px;color:var(--dim)}.zr i{width:12px;height:12px;border-radius:3px;margin-top:3px}.zr b{display:block;color:var(--ink);font:700 15px "Barlow Condensed"}.zr.lk{opacity:.5}
+#map{width:min(1280px,96vw)}#qlog{max-height:80vh;overflow:auto}
+#pause .pm{display:flex;flex-direction:column;gap:10px;align-items:center;margin:18px 0}
+#pause .keys{margin-top:8px}
+#obj{position:absolute;right:16px;top:16px;padding:12px 16px;width:min(330px,46vw)}
+#obj small{font:700 12px "Barlow Condensed";color:var(--ember);display:block}
+#obj b{font:700 21px/1.15 "Barlow Condensed";display:block;margin:2px 0}
+#obj span{font-size:14px;color:var(--dim);display:block}
+#obj em{font:700 17px "Barlow Condensed";font-style:normal;color:var(--ink);display:block;margin-top:4px}
+#cross{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px}
+#cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 3px #000}
+#cross:before{left:8px;top:2px;width:2px;height:14px}#cross:after{top:8px;left:2px;height:2px;width:14px}
+#prompt{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font:700 18px "Barlow Condensed";text-shadow:0 1px 6px #000;white-space:nowrap}
+#bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
+.slot{width:74px;height:64px;padding:6px;text-align:center;font:700 14px "Barlow Condensed";position:relative;opacity:.45}
+.slot.has{opacity:1}.slot.sel{border-color:var(--ember);box-shadow:0 0 0 2px var(--ember) inset}
+.slot svg{width:30px;height:30px;display:block;margin:0 auto 2px}
+.slot .n{position:absolute;left:6px;top:3px;font-size:12px;color:var(--dim)}
+#res{display:flex;gap:14px;padding:10px 14px;font:700 17px "Barlow Condensed"}
+#res div{display:flex;align-items:center;gap:6px}#res i{width:12px;height:12px;border-radius:3px;display:inline-block}
+#toasts{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+.toast{font:700 20px "Barlow Condensed";padding:6px 16px;background:var(--panel);border-radius:6px;border-left:4px solid var(--ember);animation:tin 4s forwards}
+.toast.al{border-color:var(--alien)}
+@keyframes tin{0%{opacity:0;transform:translateY(-8px)}8%,80%{opacity:1;transform:none}100%{opacity:0}}
+#wp{position:absolute;transform:translate(-50%,-50%);font:700 14px "Barlow Condensed";text-align:center;color:var(--ember);text-shadow:0 1px 4px #000}
+#wp:before{content:"";display:block;width:14px;height:14px;margin:0 auto 2px;border:3px solid var(--ember);transform:rotate(45deg);background:rgba(255,138,60,.25)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,20,20,.75));opacity:0}
+#dlg{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);width:min(680px,92vw);padding:16px 20px;display:none}
+#dlg.on{display:block}
+#dlg b{font:700 20px "Barlow Condensed";color:var(--ember)}
+#dlg p{margin:4px 0 6px;font-size:17px}
+#dlg small{color:var(--dim);font-size:13px}
+#slots .slot{opacity:1}
+.big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,94vw);max-height:90vh;overflow:auto;padding:16px 20px;display:none;pointer-events:auto;background:rgba(10,18,15,.93)}
+.big.on{display:block}
+.tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.tab,.x,.sm{font:700 17px "Barlow Condensed";background:rgba(255,255,255,.08);color:var(--ink);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:8px 16px;min-height:40px;cursor:pointer}
+.tab.on{background:var(--ember);color:#1a0d04;border-color:var(--ember)}
+.x{margin-left:auto}.x+.x{margin-left:0}
+.tab:focus-visible,.x:focus-visible,.sm:focus-visible{outline:2px solid #fff}
+.sm{font-size:15px;padding:5px 12px;min-height:34px}.sm.pri{background:var(--ember);color:#1a0d04;border-color:var(--ember)}.sm:disabled{opacity:.35;cursor:default}
+#eqrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.eq{padding:10px 12px;border:1px dashed rgba(255,255,255,.22);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.eq small{display:block;font:700 12px "Barlow Condensed";color:var(--ember)}.eq b{font:700 18px "Barlow Condensed"}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.it{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:40px 1fr;gap:4px 10px;align-items:start}
+.it svg{width:40px;height:40px;grid-row:span 2}
+.it b{font:700 18px "Barlow Condensed"}.it b i{font-style:normal;color:var(--ember);margin-left:6px}
+.it span{font-size:13px;color:var(--dim);grid-column:2}.it .acts{grid-column:1/-1;display:flex;gap:6px;margin-top:4px}
+.it.equipped{border-color:var(--ember)}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+.mapbox{position:relative;aspect-ratio:1;width:min(100%,80vh);margin:0 auto;border-radius:8px;overflow:hidden;background:#0a120f;touch-action:none}
+#mapc{width:100%;height:100%;display:block;cursor:crosshair}
+.mhint{font-size:13px;color:var(--dim)}
+#qlog h3{font:700 15px "Barlow Condensed";color:var(--ember);margin:4px 0 6px}
+.q{padding:8px 10px;border-radius:6px;background:rgba(255,255,255,.05);margin-bottom:6px;font-size:14px}
+.q b{font:700 17px "Barlow Condensed";display:block}.q span{color:var(--dim)}.q.done{opacity:.45}.q .sm{margin-top:6px}
+.q.tr{box-shadow:0 0 0 2px var(--ember) inset}
+#side{position:absolute;right:16px;top:150px;width:min(330px,46vw);padding:8px 14px;font-size:14px}
+#side:empty{display:none}#side div{margin:4px 0}#side b{font:700 15px "Barlow Condensed";color:#7fd8ff}
+#wp.side{color:#7fd8ff}#wp.side:before{border-color:#7fd8ff;background:rgba(127,216,255,.2)}
+.wpr{position:absolute;transform:translate(-50%,-50%);font:700 13px "Barlow Condensed";color:#7fd8ff;text-shadow:0 1px 4px #000;text-align:center}
+.wpr:before{content:"";display:block;width:10px;height:10px;margin:0 auto 2px;border-radius:50%;border:2px solid #7fd8ff}
+@media(max-width:760px){.mapwrap{grid-template-columns:1fr}#eqrow{grid-template-columns:1fr}}
+.rec{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.1)}
+.rec .k{font:700 22px "Barlow Condensed";color:var(--ember)}
+.rec b{font:700 19px "Barlow Condensed";display:block}.rec span{font-size:14px;color:var(--dim)}
+.rec .ok{font:700 14px "Barlow Condensed";color:var(--alien)}.rec .no{font:700 14px "Barlow Condensed";color:#d77}
+.rec.lock{opacity:.4}
+#pause{background:rgba(5,9,8,.7)}
+#pause h2,#dead h2,#win h2{font-size:clamp(40px,7vw,72px);margin:0;line-height:1}
+#dead{background:radial-gradient(circle,rgba(60,0,0,.6),rgba(0,0,0,.92))}
+#win{background:linear-gradient(180deg,rgba(255,138,60,.15),rgba(5,9,8,.92))}
+#win table{margin:18px auto;font:600 18px "Barlow Condensed";border-collapse:collapse}
+#win td{padding:4px 14px;text-align:left}#win td+td{text-align:right;color:var(--ember)}
+@media(max-width:600px){#stats{width:170px}.slot{width:58px}#res{gap:8px;font-size:15px}#obj b{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.toast{animation-duration:4s}}
+#chap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(circle,rgba(0,0,0,.25),rgba(0,0,0,.75));z-index:40;text-align:center}
+#chap.on{opacity:1}
+#chN{font:700 20px "Barlow Condensed";letter-spacing:.35em;color:var(--ember);text-transform:uppercase}
+#chT{font:800 clamp(44px,8vw,86px) "Barlow Condensed";line-height:1;margin:6px 0 10px;text-shadow:0 4px 24px #000}
+#chS{font-size:17px;color:#d7dcd6;max-width:560px;padding:0 20px}
+.startbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#contInfo{font-size:14px;color:var(--dim);min-height:18px;margin:6px 0 0}
+#chaplist{display:none;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+#chaplist button{min-width:170px}
+.opts{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.btn.sm2{padding:7px 14px;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="start" class="ov on">
+  <h1>Última Señal</h1>
+  <div class="sub">Invasión robot · Supervivencia en 3 capítulos</div>
+  <p>Llegaron sin aviso. Las máquinas tomaron el mundo. Tu grupo huyó en la lanzadera Esperanza‑7… y cayó en una isla perdida. Caza, construye, resiste a los robots, escapa de la isla y llega a la ciudad, donde la invasión ya lo arrasó casi todo.</p>
+  <div class="startbtns"><button class="btn" id="cont" style="display:none">Continuar partida</button><button class="btn" id="go">Nueva partida</button><button class="btn ghost" id="chaps">Elegir capítulo</button></div>
+  <div id="contInfo"></div>
+  <div id="chaplist"><button class="btn ghost sm2" data-ch="1">1 · Náufragos</button><button class="btn ghost sm2" data-ch="2">2 · Escapar de la isla</button><button class="btn ghost sm2" data-ch="3">3 · La ciudad caída</button></div>
+  <div class="opts"><button class="btn ghost sm2" data-opt="voice">Voces: sí</button><button class="btn ghost sm2" data-opt="music">Música: sí</button><button class="btn ghost sm2" data-opt="hq">Gráficos: alto</button></div>
+  <div class="keys">
+    <div><kbd>W A S D</kbd> moverse</div><div><kbd>Ratón</kbd> mirar</div>
+    <div><kbd>Clic</kbd> talar / atacar / picar</div><div><kbd>E</kbd> interactuar</div>
+    <div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>C</kbd> fabricar</div>
+    <div><kbd>I</kbd> inventario</div><div><kbd>M</kbd> mapa y rutas</div>
+    <div><kbd>1–7</kbd> armas y herramientas</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>G</kbd> pulso EMP · <kbd>P</kbd> pausa</div><div><kbd>H</kbd> caballo: montar / bajar / silbar</div>
+  </div>
+  <div class="warn">Necesita teclado y ratón. Se carga en unos segundos.</div>
+</div>
+
+<div id="chap"><div id="chN"></div><div id="chT"></div><div id="chS"></div></div>
+<div id="cine"><div class="bar t"></div><div class="bar b"></div><div id="subs"></div><div id="skip"><kbd>Enter</kbd> saltar cinemática</div></div>
+<div id="flash"></div>
+<div id="fade"><span id="fadetxt"></span></div>
+
+<div id="hud">
+  <div id="vig"></div>
+  <div id="stats" class="panel">
+    <div class="st">Salud<div class="meter"><i id="mHp" style="background:var(--blood)"></i></div></div>
+    <div class="st">Hambre<div class="meter"><i id="mFood" style="background:var(--ember)"></i></div></div>
+    <div class="st">Energía<div class="meter"><i id="mSta" style="background:#5fb4e0"></i></div></div>
+    <div id="clock"><span id="day">Día 1</span><span id="hour">07:30</span></div>
+    <div id="zone"></div>
+  </div>
+  <div id="obj" class="panel"><small id="oN">Objetivo 1</small><b id="oT"></b><span id="oD"></span><em id="oP"></em></div>
+  <div id="side" class="panel"></div>
+  <div id="cross"></div><div id="prompt"></div>
+  <div id="wp"></div><div id="wpr" class="wpr"></div>
+  <div id="toasts"></div>
+  <div id="bar">
+    <div id="slots" style="display:flex;gap:8px"></div>
+    <div id="res" class="panel">
+    </div>
+  </div>
+  <div id="dlg" class="panel"><b id="dW"></b><p id="dT"></p><small id="dH"><kbd>E</kbd> o clic para continuar</small></div>
+  <div id="pack" class="panel big">
+    <div class="tabs"><button class="tab" data-t="inv">Inventario</button><button class="tab" data-t="craft">Fabricar</button><button class="x" data-close>Cerrar <kbd>Esc</kbd></button></div>
+    <div id="eqrow"></div>
+    <div id="packbody"></div>
+  </div>
+  <div id="map" class="panel big">
+    <div class="tabs"><b class="cond" style="font-size:24px">Mapa</b><span class="mhint">Rueda o +/−: zoom · Arrastrar: mover · Clic: marcar ruta · Clic derecho: quitar punto</span><button class="x" id="clr">Borrar ruta</button><button class="x" data-close>Cerrar <kbd>M</kbd></button></div>
+    <div class="mapwrap"><div class="mapbox"><canvas id="mapc"></canvas><div class="mapctl"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button><button id="zme" class="w" aria-label="Centrar en mí">Yo</button><button id="zall" class="w" aria-label="Ver toda la isla">Isla</button></div></div><div id="qlog"></div></div>
+  </div>
+</div>
+</div>
+
+<div id="pause" class="ov"><h2>Pausa</h2><div class="pm"><button class="btn" id="resume">Continuar</button><button class="btn ghost" id="saveBtn">Guardar partida</button><button class="btn" id="saveMenu">Guardar y salir al menú</button><button class="btn ghost" id="restart">Salir sin guardar</button></div>
+  <div class="opts"><button class="btn ghost sm2" data-opt="voice">Voces: sí</button><button class="btn ghost sm2" data-opt="music">Música: sí</button><button class="btn ghost sm2" data-opt="hq">Gráficos: alto</button></div>
+  <p style="color:var(--dim);font-size:14px;margin:4px 0">La partida también se guarda sola al completar cada misión.</p>
+  <div class="keys"><div><kbd>W A S D</kbd> moverse</div><div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>Clic</kbd> talar / atacar / cazar</div><div><kbd>E</kbd> interactuar</div><div><kbd>I</kbd> inventario · <kbd>C</kbd> fabricar</div><div><kbd>M</kbd> mapa · <kbd>P</kbd> pausa</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>1–7</kbd> armas y herramientas · <kbd>G</kbd> EMP</div><div><kbd>H</kbd> caballo: montar / bajar / silbar</div></div></div>
+<div id="dead" class="ov"><h2>Te desmayaste</h2><p style="color:var(--dim);max-width:460px">Lucía te arrastró de vuelta al refugio. Conservas lo que llevabas.</p><button class="btn" id="revive">Levantarse</button></div>
+<div id="win" class="ov"><h2>A bordo del Gaviota</h2><p style="color:var(--dim);max-width:540px">Escapaste de la isla y sobreviviste a Puerto Alba. Con la antena destruida, el Gaviota zarpa con los últimos sobrevivientes de la ciudad rumbo al mar abierto… pero la nave nodriza sigue en el cielo. Continuará.</p><table id="wstats"></table><button class="btn" id="again">Jugar de nuevo</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

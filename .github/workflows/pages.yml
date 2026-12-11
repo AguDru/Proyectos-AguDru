@@ -1,9 +1,9 @@
-name: Publicar Sonrisa Imperial
+name: Publicar sitio (Sonrisa Imperial y Última Señal)
 
 on:
   push:
     branches: [claude/sharp-archimedes-9km5lc]
-    paths: ["sonrisa-imperial/**", ".github/workflows/pages.yml"]
+    paths: ["sonrisa-imperial/**", "ultima-senal/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Armar el sitio
+        run: |
+          mkdir -p site
+          cp -r sonrisa-imperial/. site/
+          cp -r ultima-senal site/ultima-senal
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: sonrisa-imperial
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
