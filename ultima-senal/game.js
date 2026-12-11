@@ -133,7 +133,7 @@ const colliders = [], steps = [], ints = [], trees = [], cull = [];
 function addCol(x, z, r) { const c = { x, z, r, on: true }; colliders.push(c); return c; }
 // Objetos bajos: el jugador se sube encima en vez de atravesarlos
 function addStep(x, z, r, top, on) { const s = { x, z, r, top, on: on || (() => true) }; steps.push(s); return s; }
-function groundAt(x, z) { let g = H(x, z); for (const s of steps) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < s.r * s.r && s.top > g && s.on()) g = s.top; } return g; }
+function groundAt(x, z) { let g = baseH(x, z); for (const s of steps) { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz < s.r * s.r && s.top > g && s.on()) g = s.top; } return g; }
 function label(text, color = '#fff', w = 2.4) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d');
   x.font = '700 36px "Barlow Condensed", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,.7)';
@@ -144,7 +144,15 @@ function label(text, color = '#fff', w = 2.4) {
 const GENPOS = { selva: land(68, 4), desierto: land(4, 68), pantano: land(-68, 14), montanas: land(8, -68) };
 const RUINS = land(126, 8, SEA + 1.5), DRONE = land(8, 128, SEA + 1.5), PEAK = peak(0, -124, 14), LAB = land(-124, 8, SEA + .7);
 const BEACON = new V3(46, H(46, -40), -40), CAPS = land(54, 8), NEST = land(-48, 46), SENT = land(40, -112);
-const keep = [[46, -40, 9], [-58, -6, 8], [-14, -62, 6], [NEST.x, NEST.z, 10], [-26, 28, 5], [CAPS.x, CAPS.z, 6], [RUINS.x, RUINS.z, 12], [DRONE.x, DRONE.z, 10], [PEAK.x, PEAK.z, 8], [LAB.x, LAB.z, 10], [SENT.x, SENT.z, 10], [100, -18, 5], [22, 112, 5], [-62, 24, 5]].concat(Object.values(GENPOS).map(p => [p.x, p.z, 8]));
+const VILLAGE = land(100, 50, SEA + 1.5), ALPHA = land(-58, -40), TARO = land(-70, 118, SEA + 1);
+const CAVEDEF = [
+  { id: 'bosque', n: 'Cueva del Bosque', at: [-32, -26], zone: 0, ores: { coal: 5, iron: 6, copper: 3 }, col: 0x6b5d4f, light: 0xffc890 },
+  { id: 'selva', n: 'Gruta de la Selva', at: [112, -40], zone: 1, ores: { iron: 4, copper: 4, gold: 2, coal: 2 }, col: 0x4f5a45, light: 0x9affc0 },
+  { id: 'desierto', n: 'Mina del Desierto', at: [-36, 112], zone: 2, ores: { copper: 5, gold: 4, coal: 3 }, col: 0x8a6a48, light: 0xffb070 },
+  { id: 'montanas', n: 'Mina Helada', at: [-26, -98], zone: 4, ores: { crystal: 5, iron: 4, coal: 2 }, col: 0x9fb4c4, light: 0x8fd8ff, ice: true }
+];
+CAVEDEF.forEach(d => d.ent = land(d.at[0], d.at[1], SEA + 1.2));
+const keep = [[46, -40, 9], [-58, -6, 8], [-14, -62, 6], [NEST.x, NEST.z, 10], [-26, 28, 5], [CAPS.x, CAPS.z, 6], [RUINS.x, RUINS.z, 12], [DRONE.x, DRONE.z, 10], [PEAK.x, PEAK.z, 8], [LAB.x, LAB.z, 10], [SENT.x, SENT.z, 10], [100, -18, 5], [22, 112, 5], [-62, 24, 5], [VILLAGE.x, VILLAGE.z, 18], [ALPHA.x, ALPHA.z, 6], [TARO.x, TARO.z, 5]].concat(Object.values(GENPOS).map(p => [p.x, p.z, 8]), CAVEDEF.map(d => [d.ent.x, d.ent.z, 9]));
 const nearKeep = (x, z) => keep.some(k => Math.hypot(x - k[0], z - k[1]) < k[2]);
 const freeSpot = (x, z, d) => Math.hypot(x - C.x, z - C.z) > d;
 function spot(zones, minD = 10, cond) {
@@ -225,6 +233,21 @@ plant(40, [0, 1, 3], (x, z, h) => {
   const m = { g, regrow: 0 }; mushrooms.push(m);
   ints.push({ pos: new V3(x, h + .2, z), r: 3, obj: g, on: () => g.visible, label: () => 'Recoger hongo', act: () => { g.visible = false; m.regrow = 90; give('mush', 1); sfx.pick(); } });
 }, 10);
+// Plantas de fibra (pasto alto) y plumas en las playas
+const fibers = [], feathers = [];
+{ const gBl = new THREE.ConeGeometry(.06, 1.1, 3); gBl.translate(0, .55, 0); const mF = M(0xc8bf5a), mF2 = M(0x9aa045);
+  plant(70, [0, 1, 3], (x, z, h) => {
+    const g = new THREE.Group(); g.position.set(x, h, z); scene.add(g); cull.push(g); const b = new THREE.Group(); g.add(b);
+    for (let i = 0; i < 10; i++) { const m = mesh(gBl, i % 2 ? mF : mF2, rand(-.25, .25), 0, rand(-.25, .25), b); m.rotation.set(rand(-.35, .35), 0, rand(-.35, .35)); m.scale.y = rand(.7, 1.3); }
+    const f = { b, regrow: 0 }; fibers.push(f);
+    ints.push({ pos: new V3(x, h + .6, z), r: 3, on: () => b.visible, label: () => 'Recoger fibra', act: () => { b.visible = false; f.regrow = 70; give('fiber', 2); sfx.pick(); } });
+  }, 9);
+  const gFe = new THREE.BoxGeometry(.06, .02, .36), gQ = new THREE.BoxGeometry(.012, .03, .42);
+  plant(30, [0, 1, 2], (x, z, h) => {
+    const g = new THREE.Group(); g.position.set(x, h + .03, z); g.rotation.y = rand(0, 6); scene.add(g); mesh(gFe, B(0xf4f4f0), 0, 0, 0, g); mesh(gQ, M(0x9a9a90), 0, .01, 0, g);
+    const f = { g, regrow: 0 }; feathers.push(f);
+    ints.push({ pos: new V3(x, h + .2, z), r: 2.6, on: () => g.visible, label: () => 'Recoger pluma', act: () => { g.visible = false; f.regrow = 120; give('feather', 1); sfx.pick(); } });
+  }, 8, h => h > SEA + .1 && h < SEA + 1.5); }
 const cacti = [];
 { const gC = new THREE.CylinderGeometry(.35, .4, 3, 7); gC.translate(0, 1.5, 0); const gA = new THREE.CylinderGeometry(.2, .22, 1.2, 6); gA.translate(0, .6, 0); const gF = new THREE.SphereGeometry(.14, 6, 4);
   plant(55, [2], (x, z, h) => {
@@ -265,11 +288,12 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
   const skin = M(o.skin || 0xd9a27c), mS = M(shirt), mP = M(pants), mH = M(hair), mShoe = M(o.shoe || 0x2b2622), dark = M(0x1d1a18), white = M(0xf4f1ea);
   const sw = f ? .17 : .2;                                 // ancho de hombros
   // Piernas y calzado
+  const legs = [];
   for (const s of [-1, 1]) {
-    const x = s * (f ? .085 : .095);
-    mesh(new THREE.BoxGeometry(.11, .08, .26), mShoe, x, .04, .035, body);
-    limb(.062, .052, .46, mP, x, .31, 0, body);
-    limb(f ? .088 : .085, .066, .44, mP, x, .74, 0, body);
+    const L = new THREE.Group(); L.position.set(s * (f ? .085 : .095), .96, 0); body.add(L); legs.push(L);
+    mesh(new THREE.BoxGeometry(.11, .08, .26), o.bareLegs ? skin : mShoe, 0, -.92, .035, L);
+    limb(.062, .052, .46, o.bareLegs ? skin : mP, 0, -.65, 0, L);
+    limb(f ? .088 : .085, .066, .44, mP, 0, -.22, 0, L);
   }
   // Cadera, cinturón, torso
   mesh(new THREE.CylinderGeometry(f ? .19 : .17, f ? .2 : .17, .16, 12), mP, 0, .97, 0, body).scale.z = .65;
@@ -322,13 +346,30 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
       mesh(new THREE.BoxGeometry(.075, .016, .02), mH, 0, -.062, .13, hc);                       // bigote
     } else if (o.stubble) mesh(new THREE.SphereGeometry(.122, 14, 8, 0, Math.PI, 1.95, .9), M(o.stubble), 0, 0, .002, hc).scale.set(1, 1.18, 1.08);
   }
-  if (f) body.scale.setScalar(.95);
-  const tag = label(name, '#ffd7b8'); tag.position.y = 2.25; g.add(tag);
-  const ex = label('!', '#7fd8ff', 2); ex.position.y = 2.7; ex.visible = false; g.add(ex);
-  g.userData = { ex, name, arms, torso, head, eyes, ph: Math.random() * 6, blink: 2 + Math.random() * 3 }; scene.add(g); return g;
+  if (o.tribe) {   // vincha con plumas, pintura en la cara, collar de caracoles
+    const band = mesh(new THREE.TorusGeometry(.126, .018, 5, 18), M(o.band || 0xb8432a), 0, .07, -.005, hc); band.rotation.x = Math.PI / 2; band.scale.set(1.02, 1.1, 1);
+    for (let i = 0; i < 3; i++) { const fe = mesh(new THREE.BoxGeometry(.035, .24, .012), M(i === 1 ? 0xf2efe6 : 0x2a2a2a), (i - 1) * .045, .21, -.12, hc); fe.rotation.set(-.35, 0, (i - 1) * .3); }
+    for (const s of [-1, 1]) for (let k = 0; k < 2; k++) mesh(new THREE.BoxGeometry(.045, .009, .01), M(o.paint || 0xf2efe6), s * .05, -.022 - k * .018, .119, hc);
+    const nk = mesh(new THREE.TorusGeometry(.085, .016, 5, 14), M(0xe8dcc0), 0, .47, .02, torso); nk.rotation.x = Math.PI / 2 - .25;
+  }
+  let staff = null;
+  if (o.staff) { staff = new THREE.Group(); arms[1].add(staff); limb(.022, .022, 1.7, M(0x6b4a2e), 0, -.6, .08, staff); mesh(new THREE.ConeGeometry(.04, .16, 5), M(0xcfc7b4), 0, .33, .08, staff); }
+  if (o.helmet) { mesh(new THREE.SphereGeometry(.135, 12, 8, 0, Math.PI * 2, 0, 1.5), M(0xe0b030), 0, .03, -.005, hc).scale.set(1.05, 1.2, 1.12); mesh(new THREE.CylinderGeometry(.035, .035, .04, 8), B(0xfff6c0), 0, .1, .14, hc).rotation.x = Math.PI / 2; }
+  const sc = (o.sc || 1) * (f ? .95 : 1); body.scale.setScalar(sc);
+  const tag = label(name, '#ffd7b8'); tag.position.y = 2.25 * (o.sc || 1); g.add(tag);
+  const ex = label('!', '#7fd8ff', 2); ex.position.y = 2.7 * (o.sc || 1); ex.visible = false; g.add(ex);
+  g.userData = { ex, tag, name, arms, legs, body, torso, head, eyes, staff, sc, ph: Math.random() * 6, blink: 2 + Math.random() * 3 }; scene.add(g); return g;
 }
+// Poses: sentado (cautivo/herido) o rendido con los brazos en alto
+function sitNPC(n, pose) {
+  const u = n.userData; u.sit = pose;
+  u.body.position.y = pose ? -.86 * u.sc : 0; u.legs.forEach(l => l.rotation.x = pose ? -1.5 : 0);
+  u.arms.forEach(a => { a.rotation.x = pose === 'yield' ? -2.7 : pose ? -.35 : 0; a.rotation.z = pose === 'yield' ? 0 : a.position.x > 0 ? .07 : -.07; });
+}
+function walkNPC(n, t, k) { const u = n.userData, s = Math.sin(t * 9) * .65 * k; u.legs[0].rotation.x = s; u.legs[1].rotation.x = -s; u.arms[0].rotation.x = -s * .7; u.arms[1].rotation.x = s * .7; }
 function animNPC(n, t, dt) {
   const u = n.userData, b = t * 1.6 + u.ph;
+  if (u.sit) { u.head.rotation.y = Math.sin(t * .5 + u.ph) * .25; return; }
   u.torso.scale.y = 1 + Math.sin(b) * .008;
   u.arms[0].rotation.x = Math.sin(b * .5) * .05; u.arms[1].rotation.x = -Math.sin(b * .5) * .05;
   u.head.rotation.y = Math.sin(t * .4 + u.ph) * .18; u.head.rotation.x = Math.sin(t * .3 + u.ph) * .04;
@@ -343,7 +384,12 @@ const sofia = makeNPC('Sofía', 0x4f5b38, 0x2f3524, 0x6b3a1e, { g: 'f', skin: 0x
 const mara = makeNPC('Mara', 0x55663a, 0x3b3424, 0x111111, { g: 'f', skin: 0x8d5a3b, pony: true }); placeNPC(mara, 100, -18); mara.visible = false;
 const kai = makeNPC('Kai', 0xd8c49a, 0x8a7350, 0x2a1a10, { g: 'm', skin: 0xa8724c, shoe: 0x6b5236 }); placeNPC(kai, 22, 112); kai.visible = false;
 const elena = makeNPC('Elena', 0xe6e6e0, 0x4a5560, 0xb0703a, { g: 'f', skin: 0xe8b996, eye: 0x4a7a5a, sleeves: true }); placeNPC(elena, -62, 24); elena.visible = false;
-const npcs = [lucia, tomas, ramon, sofia, mara, kai, elena];
+const yara = makeNPC('Yara', 0x7a4a2a, 0x5a3a22, 0xd8d6cc, { g: 'f', skin: 0x8d5a3b, tribe: true, band: 0xd8a030, paint: 0xf2efe6, eye: 0x2a1a10 }); placeNPC(yara, VILLAGE.x, VILLAGE.z - 3.5);
+const tukan = makeNPC('Tukan', 0x6a5a3a, 0x4a3a28, 0x111111, { g: 'm', skin: 0x9a6440, tribe: true, band: 0x2a6a8a, paint: 0xd87a3a, staff: true, bareLegs: true }); placeNPC(tukan, VILLAGE.x - 5, VILLAGE.z + 4); tukan.visible = false;
+const taro = makeNPC('Taro', 0x7a6a3a, 0x4a3a28, 0x1a120c, { g: 'm', skin: 0xa06a44, tribe: true, band: 0xb8432a, bareLegs: true }); placeNPC(taro, TARO.x, TARO.z); taro.visible = false;
+const nico = makeNPC('Nico', 0x3a6ea5, 0x2a2f38, 0x5a3a1e, { g: 'm', skin: 0xe8b996, sc: .8, eye: 0x3c6b3a }); placeNPC(nico, VILLAGE.x + 3, VILLAGE.z - 6); nico.visible = false;
+const bruno = makeNPC('Bruno', 0x8a6a3a, 0x3a3a40, 0x2a2a2a, { g: 'm', skin: 0xd09a74, beard: true, sleeves: true, helmet: true }); bruno.visible = false;
+const npcs = [lucia, tomas, ramon, sofia, mara, kai, elena, yara, tukan, taro, nico, bruno];
 const npcCol = npcs.map(n => addCol(n.position.x, n.position.z, .45));
 
 function placeWreck() {
@@ -376,6 +422,29 @@ const labCrate = new THREE.Group();
   mesh(new THREE.BoxGeometry(.9, .6, .6), M(0xe6e6e0), 0, .3, 0, labCrate); mesh(new THREE.BoxGeometry(.3, .62, .62), M(0xd04040), 0, .3, 0, labCrate);
   const lx = LAB.x + Math.sin(.5) * 5, lz = LAB.z + Math.cos(.5) * 5; labCrate.position.set(lx, H(lx, lz), lz); scene.add(labCrate); addStep(lx, lz, .6, H(lx, lz) + .6, () => labCrate.visible); }
 
+// ---------- Aldea de los Hijos de la Marea ----------
+let villageFlames = [];
+{ const v = VILLAGE, thatch = M(0xb59a5a), wall = M(0x8a6a44), dark = M(0x2a1e14);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 6.283 + .3, x = v.x + Math.cos(a) * 12, z = v.z + Math.sin(a) * 12, g = new THREE.Group(); g.position.set(x, H(x, z) - .1, z); g.rotation.y = Math.atan2(v.x - x, v.z - z); scene.add(g); cull.push(g);
+    mesh(new THREE.CylinderGeometry(1.9, 2, 2.2, 10), wall, 0, 1.1, 0, g); mesh(new THREE.ConeGeometry(2.8, 2.4, 10), thatch, 0, 3.3, 0, g); mesh(new THREE.BoxGeometry(.9, 1.5, .2), dark, 0, .75, 1.92, g); addCol(x, z, 2.1);
+  }
+  const fg = new THREE.Group(); fg.position.set(v.x, H(v.x, v.z), v.z); scene.add(fg); villageFlames = buildFireModel(fg, 1.3); addCol(v.x, v.z, 1);
+  const tg = new THREE.Group(), tx = v.x + 4, tz = v.z + 2; tg.position.set(tx, H(tx, tz), tz); scene.add(tg); addCol(tx, tz, .55);
+  [[0x8a5a2a, .9], [0xb8432a, 2.1], [0x2a6a8a, 3.3]].forEach(([c, y]) => { mesh(new THREE.BoxGeometry(.8, 1.2, .8), M(c), 0, y, 0, tg); mesh(new THREE.BoxGeometry(.5, .12, .05), M(0xf2efe6), 0, y + .2, .41, tg); mesh(new THREE.BoxGeometry(.3, .1, .05), dark, 0, y - .2, .41, tg); });
+  mesh(new THREE.BoxGeometry(2.4, .14, .4), M(0xd8a030), 0, 3.9, 0, tg);
+  for (const [dx, dz] of [[-5, 4], [6, -4]]) { const rx = v.x + dx, rz = v.z + dz, rg = new THREE.Group(); rg.position.set(rx, H(rx, rz), rz); rg.rotation.y = dx; scene.add(rg); for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.06, .07, 1.8, 5), mTrunk, s, .9, 0, rg); mesh(new THREE.CylinderGeometry(.04, .04, 2.2, 5), mTrunk, 0, 1.7, 0, rg).rotation.z = Math.PI / 2; for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(.3, .5, .05), M(0xb07a4a), -.6 + k * .6, 1.4, 0, rg); addCol(rx, rz, .5); }
+}
+const tribals = [];
+[['Guerrero', 'm', 0x7a5a32, 0x1a120c], ['Guerrera', 'f', 0x8a4a2a, 0x2a1a10], ['Guerrero', 'm', 0x6a6a3a, 0x0d0d0d], ['Guerrera', 'f', 0x5a6a4a, 0x3a2416], ['Guerrero', 'm', 0x8a6a3a, 0x2a1a10], ['Guerrera', 'f', 0x6a4a2a, 0x111111]].forEach(([nm, gd, shirt, hair], i) => {
+  const n = makeNPC(nm, shirt, 0x4a3a28, hair, { g: gd, skin: [0x8d5a3b, 0xa06a44, 0x7a4a30][i % 3], tribe: true, staff: true, band: [0xb8432a, 0x2a6a8a, 0xd8a030][i % 3], paint: i % 2 ? 0xf2efe6 : 0xd87a3a, bareLegs: true });
+  const a = i / 6 * 6.283 + .8, hx = VILLAGE.x + Math.cos(a) * 7, hz = VILLAGE.z + Math.sin(a) * 7; placeNPC(n, hx, hz);
+  tribals.push({ g: n, st: 'idle', hp: 90, max: 90, cd: 0, atk: 0, home: new V3(hx, 0, hz), foe: null });
+});
+const prints = new THREE.Group(); prints.visible = false; scene.add(prints);
+{ const a = GENPOS.selva, b = VILLAGE, gF = new THREE.CircleGeometry(.12, 6), mF = B(0x2a1a10, { transparent: true, opacity: .7 });
+  for (let i = 1; i < 18; i++) { const k = i / 18, x = lerp(a.x, b.x, k) + Math.sin(i * 1.3) * 2, z = lerp(a.z, b.z, k) + Math.cos(i * .9) * 2; for (const s of [-1, 1]) { const m = mesh(gF, mF, x + s * .2, H(x, z) + .05, z + s * .3, prints); m.rotation.x = -Math.PI / 2; m.scale.y = 1.8; } } }
+
 // Fogata y baliza
 const fire = new THREE.Group(); fire.visible = false; scene.add(fire);
 function buildFireModel(g, s = 1) {
@@ -391,15 +460,118 @@ let beaconFlames = [];
   beaconFlames = [0, 1, 2, 3].map(i => mesh(new THREE.ConeGeometry(.9, 2.4, 6), B(i % 2 ? 0xffb347 : 0xff5a1f), rand(-.3, .3), 4.6, rand(-.3, .3), beacon));
   mesh(new THREE.CylinderGeometry(.6, .6, 120, 8, 1, true), B(0xff6a3a, { transparent: true, opacity: .18, depthWrite: false }), 0, 64, 0, beacon); }
 
+// ---------- Cuevas con minerales ----------
+// Cada cueva es una sala subterránea aparte: se entra por una boca en la superficie.
+const ORE = { coal: { n: 'carbón', c: 0x1c1c1e, lvl: 1 }, iron: { n: 'hierro', c: 0xc0683a, lvl: 1 }, copper: { n: 'cobre', c: 0x3fbf96, lvl: 1 }, gold: { n: 'oro', c: 0xf2c230, lvl: 1 }, crystal: { n: 'cristal', c: 0x6fe0ff, lvl: 2 } };
+const caves = {}, caveList = [], ores = [], blocks = [];
+const caveLight = new THREE.PointLight(0xffd0a0, 0, 70, 1.1); scene.add(caveLight);
+function caveAt(x, z) { for (const cv of caveList) if (Math.abs(x - cv.c.x) < 45 && Math.abs(z - cv.c.z) < 45) return cv; return null; }
+function caveInside(cv, x, z, m = .6) { const dx = x - cv.c.x, dz = z - cv.c.z; return Math.hypot(dx, dz) < cv.rf(Math.atan2(dz, dx)) * .96 - m; }
+function baseH(x, z) { const cv = caveAt(x, z); return cv ? cv.c.y : H(x, z); }
+const gOreR = new THREE.DodecahedronGeometry(.75, 0), gOreC = new THREE.OctahedronGeometry(.22, 0), gIce = new THREE.BoxGeometry(1.25, 1.4, 1), gRub = new THREE.DodecahedronGeometry(.85, 0);
+function makeOre(cv, kind, x, z) {
+  const O = ORE[kind], g = new THREE.Group(); g.position.set(x, cv.c.y, z); g.visible = false; scene.add(g); cv.objs.push(g);
+  const base = mesh(gOreR, M(cv.def.ice ? 0x8a98a4 : 0x55504a), 0, .45, 0, g); base.scale.set(1.3, .9, 1.1); base.rotation.y = rand(0, 3);
+  const chunks = new THREE.Group(); g.add(chunks);
+  const cm = kind === 'crystal' ? B(O.c) : kind === 'gold' ? M(O.c, { emissive: 0x403000 }) : M(O.c);
+  for (let i = 0; i < 6; i++) { const a = rand(0, 6.28), m = mesh(gOreC, cm, Math.cos(a) * .62, rand(.4, 1.1), Math.sin(a) * .62, chunks); m.rotation.set(rand(0, 3), rand(0, 3), 0); if (kind === 'crystal') m.scale.set(.7, 2.3, .7); }
+  const o = { cv, kind, g, chunks, hp: 3, regrow: 0, pos: new V3(x, cv.c.y + .7, z) }; addCol(x, z, .95);
+  ores.push(o); return o;
+}
+// Pared (hielo o derrumbe) que cierra una parte de la cueva, de pared a pared
+function makeBlock(cv, a, span, kind) {
+  const c = cv.c, P1 = [Math.cos(a - span) * cv.rf(a - span), Math.sin(a - span) * cv.rf(a - span)], P2 = [Math.cos(a + span) * cv.rf(a + span), Math.sin(a + span) * cv.rf(a + span)];
+  const g = new THREE.Group(); g.position.copy(c); g.visible = false; scene.add(g); cv.objs.push(g);
+  const n = Math.ceil(Math.hypot(P2[0] - P1[0], P2[1] - P1[1]) / 1.05), b = { cv, kind, g, cols: [], pts: [], hp: kind === 'ice' ? 6 : 4, max: kind === 'ice' ? 6 : 4, on: kind === 'ice' };
+  const mat = kind === 'ice' ? new THREE.MeshLambertMaterial({ color: 0xbfefff, emissive: 0x1a4a60, transparent: true, opacity: .88 }) : M(0x6a5f52);
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, x = lerp(P1[0], P2[0], k), z = lerp(P1[1], P2[1], k);
+    for (let y = 0; y < 3; y++) { const m = mesh(kind === 'ice' ? gIce : gRub, mat, x + rand(-.15, .15), .7 + y * 1.25, z + rand(-.15, .15), g); m.rotation.set(rand(-.2, .2), rand(0, 3), rand(-.2, .2)); }
+    const col = addCol(c.x + x, c.z + z, i === 0 || i === n ? 1.4 : .8); col.on = b.on; b.cols.push(col);
+    if (i % 3 === 1) b.pts.push(new V3(c.x + x, c.y + 1.3, c.z + z));
+  }
+  g.userData.block = b; blocks.push(b); return b;
+}
+CAVEDEF.forEach((def, i) => {
+  const ent = def.ent, c = new V3(700 + i * 150, -60, 700), R = 15, sd = i * 1.7 + .4;
+  const rf = a => R * (1 + .15 * Math.sin(3 * a + sd) + .08 * Math.sin(5 * a + 2 * sd) + .04 * Math.sin(9 * a + sd));
+  const cv = { def, id: def.id, n: def.n, ent, c, rf, a0: Math.PI / 2, objs: [] }; caves[def.id] = cv; caveList.push(cv);
+  // Boca de la cueva en la superficie (mira hacia el centro de la isla)
+  const yaw = Math.atan2(-ent.x, -ent.z), sn = Math.sin(yaw), cs = Math.cos(yaw), w2 = (lx, lz) => [ent.x + lx * cs + lz * sn, ent.z - lx * sn + lz * cs];
+  const eg = new THREE.Group(); eg.position.set(ent.x, ent.y - .2, ent.z); eg.rotation.y = yaw; scene.add(eg);
+  const rm = M(def.ice ? 0xa9b4bd : def.id === 'desierto' ? 0xa07a52 : 0x7a7166);
+  mesh(new THREE.DodecahedronGeometry(4.6, 0), rm, 0, 1.6, -2.8, eg).scale.set(1.25, .85, 1); addCol(...w2(0, -2.8), 4.3);
+  for (const sx of [-1, 1]) { mesh(new THREE.DodecahedronGeometry(1.1, 0), rm, sx * 1.7, 1, 1.9, eg).scale.set(.8, 1.4, .8); addCol(...w2(sx * 1.7, 1.9), .9); mesh(new THREE.DodecahedronGeometry(2.2, 0), rm, sx * 3.6, .8, -.8, eg); addCol(...w2(sx * 3.6, -.8), 1.9); }
+  mesh(new THREE.DodecahedronGeometry(1.2, 0), rm, 0, 3.1, 1.8, eg).scale.set(2.1, .7, 1);
+  mesh(new THREE.BoxGeometry(2.3, 2.5, 2), B(0x070605), 0, 1.25, 1.3, eg);
+  if (def.ice) for (let k = 0; k < 5; k++) mesh(new THREE.ConeGeometry(.12, .7, 4), M(0xdff6ff), -1 + k * .5, 2.4, 2.3, eg).rotation.x = Math.PI;
+  const lb = label(def.n, '#ffe0b0', 3.6); lb.position.set(0, 5.6, 1); eg.add(lb);
+  const [ix, iz] = w2(0, 2.8), [ox, oz] = w2(0, 4.6); cv.outP = new V3(ox, H(ox, oz), oz);
+  ints.push({ pos: new V3(ix, H(ix, iz) + 1.3, iz), r: 3.6, on: () => !P.cave, label: () => `Entrar: ${def.n}`, act: () => enterCave(cv) });
+  // Interior: paredes irregulares, techo en cúpula, estalagmitas
+  const N = 44, rows = [0, 2.6, 5.2, 7.4], pos = [], col = [], bc = new THREE.Color(def.col), tc = new THREE.Color();
+  const vt = (k, j) => { const jj = j % N, a = jj / N * 6.2832, sh = 1 - .24 * (rows[k] / 7.4) ** 2, rr = rf(a) * sh + (k > 0 ? Math.sin(jj * 1.7 + k * 2.3) * .45 : 0); return [Math.cos(a) * rr, rows[k] + (k === 1 || k === 2 ? Math.sin(jj * 2.1 + k) * .3 : 0), Math.sin(a) * rr]; };
+  const tri = (...vs) => { tc.copy(bc).multiplyScalar(.75 + Math.random() * .4); for (const v of vs) { pos.push(...v); col.push(tc.r, tc.g, tc.b); } };
+  for (let k = 0; k < rows.length - 1; k++) for (let j = 0; j < N; j++) { const A = vt(k, j), Bv = vt(k, j + 1), D = vt(k + 1, j + 1), E = vt(k + 1, j); tri(A, Bv, D); tri(A, D, E); }
+  for (let j = 0; j < N; j++) tri(vt(3, j), vt(3, j + 1), [0, 9.6, 0]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const ig = new THREE.Group(); ig.position.copy(c); ig.visible = false; scene.add(ig); cv.objs.push(ig);
+  mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0, 0, 0, ig);
+  mesh(new THREE.CircleGeometry(R * 1.4, 28), M(bc.clone().multiplyScalar(.6).getHex()), 0, 0, 0, ig).rotation.x = -Math.PI / 2;
+  const rk = M(bc.clone().multiplyScalar(.85).getHex());
+  for (let k = 0; k < 10; k++) {
+    const a = rand(0, 6.28), d = rand(3, 9.5); if (Math.abs(Math.atan2(Math.sin(a - cv.a0), Math.cos(a - cv.a0))) < .6) continue;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d, hh = rand(1.2, 3); mesh(new THREE.ConeGeometry(rand(.4, .7), hh, 6), def.ice ? M(0xcfeefa) : rk, x, hh / 2, z, ig); addCol(c.x + x, c.z + z, .55);
+    mesh(new THREE.ConeGeometry(rand(.3, .6), rand(1, 2.5), 6), def.ice ? M(0xdff6ff) : rk, x + rand(-2, 2), 8, z + rand(-2, 2), ig).rotation.x = Math.PI;
+  }
+  // Salida con luz de día
+  const ea = cv.a0, er = rf(ea);
+  cv.spawn = new V3(c.x + Math.cos(ea) * (er - 4.5), c.y, c.z + Math.sin(ea) * (er - 4.5));
+  cv.exitP = new V3(c.x + Math.cos(ea) * (er - 1.6), c.y + 1.3, c.z + Math.sin(ea) * (er - 1.6));
+  const glow = mesh(new THREE.PlaneGeometry(2.6, 3.2), B(0xdfeeff, { transparent: true, opacity: .6, side: THREE.DoubleSide }), Math.cos(ea) * (er - .6), 1.6, Math.sin(ea) * (er - .6), ig); glow.lookAt(c.x, c.y + 1.6, c.z);
+  mesh(new THREE.CylinderGeometry(1.1, 1.8, 9, 8, 1, true), B(0xfff1d6, { transparent: true, opacity: .07, depthWrite: false }), Math.cos(ea) * (er - 2), 4.5, Math.sin(ea) * (er - 2), ig);
+  ints.push({ pos: cv.exitP, r: 3.4, on: () => P.cave === cv && !(cv.rubble && cv.rubble.on), label: () => 'Salir de la cueva', act: () => exitCave(cv) });
+  // Vetas de minerales repartidas junto a las paredes
+  const list = []; for (const k in def.ores) for (let n = 0; n < def.ores[k]; n++) list.push(k); list.sort(() => Math.random() - .5);
+  list.forEach((kind, n) => { const a = ea + .6 + (n + rand(.2, .8)) / list.length * (6.283 - 1.2), r = rf(a) * .96 - 1.8; makeOre(cv, kind, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r); });
+  if (def.ice) { cv.wall = makeBlock(cv, ea + Math.PI, .75, 'ice'); const ap = ea + Math.PI, ar = rf(ap) * .96 - 1.6; cv.partP = new V3(c.x + Math.cos(ap) * ar, c.y, c.z + Math.sin(ap) * ar); }
+  if (def.id === 'bosque') cv.rubble = makeBlock(cv, ea, .5, 'rubble');
+});
+let caveBusy = false;
+function setCaveVis(cv) { for (const k of caveList) k.objs.forEach(o => o.visible = k === cv && !(o.userData.block && !o.userData.block.on)); }
+function fadeJump(fn) { const f = $('fade'); f.style.transition = 'opacity .35s'; f.style.opacity = 1; setTimeout(() => { fn(); f.style.transition = 'opacity .7s'; f.style.opacity = 0; }, 380); }
+function enterCave(cv) {
+  if (caveBusy) return; caveBusy = true;
+  fadeJump(() => {
+    caveBusy = false; P.cave = cv; setCaveVis(cv); P.pos.copy(cv.spawn); P.vy = 0; P.yaw = Math.atan2(-(cv.c.x - cv.spawn.x), -(cv.c.z - cv.spawn.z)); P.pitch = 0;
+    caveLight.position.set(cv.c.x, cv.c.y + 7, cv.c.z); caveLight.color.set(cv.def.light); hudDirty = true; tone(200, .5, 'sine', .08, 110);
+    if (!flags['cv_' + cv.id]) { flags['cv_' + cv.id] = true; toast(`${cv.n}: pica las vetas de colores con un pico`); if (eq.acc !== 'lamp' && eq.acc !== 'helmet') setTimeout(() => toast('Está oscuro: equipa la linterna (I) y enciéndela con L'), 1500); }
+  });
+}
+function exitCave(cv) {
+  if (caveBusy) return; caveBusy = true;
+  fadeJump(() => { caveBusy = false; P.cave = null; setCaveVis(null); P.pos.copy(cv.outP); P.vy = 0; P.yaw = Math.atan2(-(cv.outP.x - cv.ent.x), -(cv.outP.z - cv.ent.z)); hudDirty = true; });
+}
+function caveIn(cv) {
+  const b = cv.rubble; b.on = true; b.g.visible = true; b.hp = b.max; b.cols.forEach(c => c.on = true); flags.caveIn = true;
+  shake = 1.4; sfx.boom(); for (let i = 0; i < 26; i++) puff(_a.set(cv.exitP.x + rand(-5, 5), cv.c.y + rand(1, 6), cv.exitP.z + rand(-5, 3)), 0x6a5f52, rand(.4, .9), new V3(rand(-1, 1), rand(-1, 0), rand(-1, 1)), 2.5, 2, 0, .6);
+  toast('¡Derrumbe! Las rocas taparon la salida', true); setTimeout(() => toast('Rómpelas con el pico (clic)'), 1600);
+}
+function breakBlock(b) {
+  b.on = false; b.g.visible = false; b.cols.forEach(c => c.on = false); sfx.boomS();
+  for (const p of b.pts) burst(p, b.kind === 'ice' ? 0xbfefff : 0x8a7a6a, 12, 4, .16);
+  toast(b.kind === 'ice' ? 'La pared de hielo se rompió' : 'Despejaste la salida');
+}
+
 // Piezas de radio (una por zona)
 const gPart = new THREE.BoxGeometry(.55, .4, .4), gBeam = new THREE.CylinderGeometry(.35, .35, 40, 8, 1, true);
-const PARTS = { selva: RUINS.clone().add(new V3(0, 1.6, 0)), desierto: DRONE.clone().add(new V3(3.5, 0, -3)), montanas: PEAK.clone().add(new V3(1.8, 0, 1.8)) };
+const PARTS = { selva: RUINS.clone().add(new V3(0, 1.6, 0)), desierto: DRONE.clone().add(new V3(3.5, 0, -3)), montanas: caves.montanas.partP.clone() };
 const partObjs = {};
 for (const k in PARTS) {
-  const p = PARTS[k]; if (k !== 'selva') p.y = H(p.x, p.z);
+  const p = PARTS[k]; if (k !== 'selva') p.y = baseH(p.x, p.z);
   const g = new THREE.Group(); g.position.copy(p); scene.add(g);
   const b = mesh(gPart, B(0x7fd8ff), 0, .7, 0, g); mesh(gBeam, B(0x7fd8ff, { transparent: true, opacity: .16, depthWrite: false }), 0, 20, 0, g); g.userData.b = b; partObjs[k] = g;
-  ints.push({ pos: p.clone().setY(p.y + .7), r: 3.2, on: () => g.visible, label: () => 'Recoger pieza de radio', act: () => { g.visible = false; give('part', 1); flags['part_' + k] = true; sfx.done(); } });
+  ints.push({ pos: p.clone().setY(p.y + .7), r: 3.2, on: () => g.visible, label: () => 'Recoger pieza de radio', act: () => { g.visible = false; give('part', 1); flags['part_' + k] = true; sfx.done(); if (k === 'desierto') cineAmbush(); } });
 }
 // Cápsula y fábrica de drones
 const capsule = new THREE.Group(); capsule.visible = false; scene.add(capsule);
@@ -464,9 +636,9 @@ const _a = new V3(), _b = new V3(), _v = new V3(), _d = new V3(), _tmp = new V3(
 
 // ---------- Jugador e inventario ----------
 const P = { pos: new V3(C.x + 2, 0, C.z + 15), yaw: Math.PI * .1, pitch: 0, vy: 0, ground: true, hp: 100, food: 85, sta: 100, bob: 0, zone: 0 };
-const inv = { meat: 0, cooked: 0, wood: 0, stone: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, axe: 0, spear: 0, machete: 0, lamp: 0, vest: 0, coat: 0, armor: 0, canteen: 0, boots: 0 };
+const inv = { meat: 0, cooked: 0, stew: 0, wood: 0, stone: 0, fiber: 0, rope: 0, feather: 0, coal: 0, iron: 0, ingot: 0, copper: 0, gold: 0, crystal: 0, scrap: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, arrow: 0, emp: 0, axe: 0, spear: 0, machete: 0, pick: 0, ironpick: 0, bow: 0, sword: 0, lamp: 0, vest: 0, coat: 0, armor: 0, copperarmor: 0, canteen: 0, boots: 0, helmet: 0, amulet: 0, fang: 0 };
 const eq = { weapon: null, body: null, acc: null };
-const stats = { kills: 0, trees: 0, side: 0, t0: 0, day: 1, hunt: 0, boars: 0 };
+const stats = { kills: 0, trees: 0, side: 0, t0: 0, day: 1, hunt: 0, boars: 0, ores: 0, ingots: 0, yield: 0, raidK: 0, ambK: 0 };
 const flags = {};
 let lampOn = false;
 const ITEMS = {
@@ -484,9 +656,22 @@ const ITEMS = {
   bandage: { n: 'Venda', t: 'med', d: '+40 salud', hp: 40 }, salve: { n: 'Ungüento de hongos', t: 'med', d: '+30 salud', hp: 30 },
   wood: { n: 'Madera', t: 'mat', d: 'Para fabricar y construir.' }, stone: { n: 'Piedra', t: 'mat', d: 'Para fabricar y construir.' },
   hide: { n: 'Cuero', t: 'mat', d: 'De jabalíes y cabras. Sirve para el abrigo.' },
-  part: { n: 'Pieza de radio', t: 'quest', d: 'Para reparar la radio de la nave.' }
+  part: { n: 'Pieza de radio', t: 'quest', d: 'Para reparar la radio de la nave.' },
+  fiber: { n: 'Fibra', t: 'mat', d: 'Del pasto alto amarillo. Para cuerdas y vendas.' }, rope: { n: 'Cuerda', t: 'mat', d: 'Fibra trenzada. Para herramientas, arcos y refugios.' },
+  feather: { n: 'Pluma', t: 'mat', d: 'Para flechas. De patos, garzas y las playas.' }, coal: { n: 'Carbón', t: 'mat', d: 'De las cuevas. Sirve para fundir metal.' },
+  iron: { n: 'Mineral de hierro', t: 'mat', d: 'Se funde junto a la fogata con carbón.' }, ingot: { n: 'Lingote de hierro', t: 'mat', d: 'Metal para herramientas y armas.' },
+  copper: { n: 'Cobre', t: 'mat', d: 'Metal blando: armaduras y circuitos.' }, gold: { n: 'Oro', t: 'mat', d: 'Raro y valioso. A Bruno el minero le interesa.' },
+  crystal: { n: 'Cristal azul', t: 'mat', d: 'Brilla con energía. Solo sale con pico de hierro.' }, scrap: { n: 'Chatarra', t: 'mat', d: 'Restos de robots destruidos.' },
+  arrow: { n: 'Flechas', t: 'ammo', d: 'Munición para el arco.' }, emp: { n: 'Pulso EMP', t: 'tool', d: 'Tecla G: destruye a los robots en 14 m.' },
+  pick: { n: 'Pico de piedra', t: 'weapon', d: 'Pica carbón, hierro, cobre y oro. Daño 12.' }, ironpick: { n: 'Pico de hierro', t: 'weapon', d: 'Pica todo, también cristal y hielo. Daño 16.' },
+  bow: { n: 'Arco', t: 'weapon', d: 'Dispara flechas a distancia. Daño 30.' }, sword: { n: 'Espada de hierro', t: 'weapon', d: 'Rápida y fuerte. Daño 40.' },
+  copperarmor: { n: 'Armadura de cobre', t: 'body', d: 'Reduce el daño un 50 %.' }, helmet: { n: 'Casco de minero', t: 'acc', d: 'Se enciende solo en cuevas y de noche.' },
+  amulet: { n: 'Amuleto de la Marea', t: 'acc', d: 'Regalo de Yara. Te curas el doble de rápido.' }, fang: { n: 'Colmillo del alfa', t: 'acc', d: 'Tus golpes hacen un 25 % más de daño.' },
+  stew: { n: 'Guiso de hongos', t: 'food', d: '+55 hambre, +15 salud', food: 55, hp: 15 }
 };
-const WEAP = { hand: { n: 'Manos', dmg: 8, reach: 2.1, cd: .45, chop: 0 }, axe: { n: 'Hacha', dmg: 18, reach: 2.7, cd: .55, chop: 1 }, spear: { n: 'Lanza', dmg: 32, reach: 3.7, cd: .65, chop: 0 }, machete: { n: 'Plasma', dmg: 50, reach: 3, cd: .45, chop: 2 } };
+const WEAP = { hand: { n: 'Manos', dmg: 8, reach: 2.1, cd: .45, chop: 0 }, axe: { n: 'Hacha', dmg: 18, reach: 2.7, cd: .55, chop: 1 }, spear: { n: 'Lanza', dmg: 32, reach: 3.7, cd: .65, chop: 0 }, machete: { n: 'Plasma', dmg: 50, reach: 3, cd: .45, chop: 2 },
+  pick: { n: 'Pico', dmg: 12, reach: 2.7, cd: .5, chop: 0, mine: 1 }, ironpick: { n: 'Pico', dmg: 16, reach: 2.7, cd: .45, chop: 0, mine: 2 }, bow: { n: 'Arco', dmg: 30, reach: 2, cd: .7, chop: 0, bow: true }, sword: { n: 'Espada', dmg: 40, reach: 2.9, cd: .4, chop: 0 } };
+const HOT = () => ['hand', 'axe', 'spear', 'machete', inv.ironpick ? 'ironpick' : 'pick', 'bow', 'sword'];
 let hudDirty = true;
 function give(id, n) { inv[id] = (inv[id] || 0) + n; hudDirty = true; if (n > 0 && ITEMS[id]) toast(`+${n} ${ITEMS[id].n}`, false); }
 
@@ -497,6 +682,10 @@ const views = {};
   views.axe = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .05, .62), mTrunk, 0, 0, -.1, views.axe); mesh(new THREE.BoxGeometry(.04, .2, .16), M(0xb9c2c7), 0, .1, -.36, views.axe);
   views.spear = new THREE.Group(); mesh(new THREE.BoxGeometry(.04, .04, 1.3), mTrunk, 0, 0, -.35, views.spear); mesh(new THREE.ConeGeometry(.06, .22, 5), M(0x8c8c8c), 0, 0, -1.1, views.spear).rotation.x = -Math.PI / 2;
   views.machete = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .06, .2), M(0x2b2f36), 0, 0, 0, views.machete); mesh(new THREE.BoxGeometry(.02, .1, .6), B(0x8dff6a), 0, .02, -.4, views.machete);
+  for (const [k, c] of [['pick', 0x8c8c8c], ['ironpick', 0xc9d2d8]]) { views[k] = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .05, .62), mTrunk, 0, 0, -.1, views[k]); const hd = mesh(new THREE.BoxGeometry(.5, .06, .07), M(c), 0, .02, -.38, views[k]); hd.rotation.z = 0; }
+  views.bow = new THREE.Group(); { const arc = mesh(new THREE.TorusGeometry(.38, .02, 4, 14, Math.PI), mTrunk, 0, 0, -.3, views.bow); arc.rotation.z = Math.PI / 2; mesh(new THREE.BoxGeometry(.006, .76, .006), M(0xe8e0c8), -.04, 0, -.3, views.bow); }
+  views.sword = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .05, .18), M(0x5a3a22), 0, 0, 0, views.sword); mesh(new THREE.BoxGeometry(.22, .04, .04), M(0x8a6a3c), 0, 0, -.1, views.sword); mesh(new THREE.BoxGeometry(.05, .015, .7), M(0xd0d8de), 0, 0, -.46, views.sword);
+  views.bow.rotation.y = .2;
   for (const k in views) { views[k].visible = false; held.add(views[k]); } }
 let swingT = 0, swingMax = .5;
 
@@ -506,7 +695,7 @@ const gAB = new THREE.BoxGeometry(.75, .95, .5), gAH = new THREE.BoxGeometry(.5,
 gAL.translate(0, -.45, 0);
 function spawnAlien(cx, cz, dmin = 28, dmax = 44, o = {}) {
   let x, z, ok = false;
-  for (let i = 0; i < 30 && !ok; i++) { const a = rand(0, 6.28), d = rand(dmin, dmax); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; ok = H(x, z) > SEA + .4 && (!fire.visible || Math.hypot(x - fire.position.x, z - fire.position.z) > 9); }
+  for (let i = 0; i < 30 && !ok; i++) { const a = rand(0, 6.28), d = rand(dmin, dmax); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; const cv = caveAt(x, z); ok = cv ? caveInside(cv, x, z, 1) : H(x, z) > SEA + .4 && (!fire.visible || Math.hypot(x - fire.position.x, z - fire.position.z) > 9); }
   if (!ok) return null;
   const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: o.boss ? 0x8a5a3a : 0x6c737d, emissive: 0x000000 });
   mesh(gAB, mat, 0, 1.2, 0, g); mesh(gAH, mat, 0, 1.98, 0, g);
@@ -516,23 +705,25 @@ function spawnAlien(cx, cz, dmin = 28, dmax = 44, o = {}) {
   for (const s of [-.55, .55]) { const a = mesh(gAL, mat, s, 1.6, .1, g); a.scale.y = 1.2; arms.push(a); }
   const sc = o.boss ? 2.3 : 1; g.scale.setScalar(sc);
   if (o.boss) { const t = label('Centinela', '#ffb347', 3); t.position.y = 3; g.add(t); }
-  g.position.set(x, H(x, z), z); scene.add(g);
-  const a = { g, mat, legs, arms, hp: o.boss ? 420 : 40, max: o.boss ? 420 : 40, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(3.1, 4.3), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
+  g.position.set(x, baseH(x, z), z); scene.add(g);
+  const a = { raid: !!o.raid, amb: !!o.amb, rise: o.rise || 0, g, mat, legs, arms, hp: o.boss ? 420 : 40, max: o.boss ? 420 : 40, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(3.1, 4.3), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
   aliens.push(a); return a;
 }
-function hitAlien(a, d) {
-  a.hp -= d; a.flash = .15; sfx.hit(); const p = a.g.position.clone(); p.y += 1.4 * a.sc; burst(p, 0xffd35a, 8, 3, .08);
-  const k = a.g.position.clone().sub(P.pos).setY(0).normalize().multiplyScalar(a.boss ? .2 : 1.2); a.g.position.add(k);
+function hitAlien(a, d, from) {
+  if (a.dead) return; a.hp -= d; a.flash = .15; sfx.hit(); const p = a.g.position.clone(); p.y += 1.4 * a.sc; burst(p, 0xffd35a, 8, 3, .08);
+  const k = a.g.position.clone().sub(from || P.pos).setY(0).normalize().multiplyScalar(a.boss ? .2 : 1.2); if (!P.cave || caveInside(P.cave, a.g.position.x + k.x, a.g.position.z + k.z)) a.g.position.add(k);
   if (a.hp <= 0 && !a.dead) {
     a.dead = 1.2; stats.kills++; burst(p, 0x9aa0a6, 14, 5, .16); burst(p, 0xff9a30, 10, 4, .12); sfx.boomS();
+    if (a.raid) stats.raidK++; if (a.amb) stats.ambK++; if (!from && Math.random() < .7) give('scrap', 1);
     if (a.boss) { sfx.boom(); give('armor', 1); give('stone', 4); toast('¡Centinela destruido! Su chatarra sirve de armadura'); sideDone('sentinel'); }
   }
 }
-function hurt(d) { if (eq.body === 'vest') d *= .6; else if (eq.body === 'armor') d *= .45; P.hp -= d; sfx.hurt(); vig = Math.min(1, vig + .6); shake = .25; }
+function hurt(d) { if (eq.body === 'vest') d *= .6; else if (eq.body === 'armor') d *= .45; else if (eq.body === 'copperarmor') d *= .5; P.hp -= d; sfx.hurt(); vig = Math.min(1, vig + .6); shake = .25; }
 
 // ---------- Animales ----------
 const animals = [];
 const gLeg = new THREE.BoxGeometry(.1, .35, .1); gLeg.translate(0, -.17, 0);
+function quadLegs(g, m, w, l, L, legs, th = 1) { for (const [lx, lz] of [[-w, l], [w, l], [-w, -l], [w, -l]]) { const lg = mesh(gLeg, m, lx, L, lz, g); lg.scale.set(th, L / .35, th); legs.push(lg); } }
 function makeAnimal(kind, x, z) {
   const g = new THREE.Group(), legs = []; let a;
   if (kind === 'boar' || kind === 'goat') {
@@ -546,57 +737,115 @@ function makeAnimal(kind, x, z) {
     const liz = kind === 'lizard', m = M(liz ? 0x9a8a4a : Math.random() < .5 ? 0xb9ab95 : 0x8c7d6a);
     if (liz) { mesh(new THREE.BoxGeometry(.18, .1, .5), m, 0, .08, 0, g); mesh(new THREE.BoxGeometry(.05, .04, .4), m, 0, .06, -.42, g); mesh(new THREE.BoxGeometry(.12, .08, .14), m, 0, .1, .3, g); }
     else { mesh(new THREE.SphereGeometry(.2, 7, 5), m, 0, .22, 0, g).scale.set(1, .9, 1.3); mesh(new THREE.SphereGeometry(.13, 7, 5), m, 0, .36, .2, g); for (const s of [-.05, .05]) mesh(new THREE.BoxGeometry(.04, .2, .06), m, s, .52, .17, g); mesh(new THREE.SphereGeometry(.07, 5, 4), M(0xf2efe8), 0, .26, -.25, g); }
-    a = liz ? { hp: 6, h: .1, rr: .4, walk: 1.2, run: 8, meat: 1, n: 'Lagarto' } : { hp: 8, h: .25, rr: .45, walk: 1, run: 7.5, meat: 1, n: 'Conejo' };
+    a = liz ? { hp: 6, h: .1, rr: .4, walk: 1.2, run: 8, meat: 1, n: 'Lagarto', shy: 7 } : { hp: 8, h: .25, rr: .45, walk: 1, run: 7.5, meat: 1, n: 'Conejo', shy: 7 };
   } else if (kind === 'crab') {
     const m = M(0xd0482c); mesh(new THREE.BoxGeometry(.4, .14, .3), m, 0, .14, 0, g);
     for (const s of [-.26, .26]) mesh(new THREE.BoxGeometry(.12, .08, .12), m, s, .16, .16, g);
     for (let i = 0; i < 4; i++) legs.push(mesh(new THREE.BoxGeometry(.25, .03, .03), m, (i % 2 ? .25 : -.25), .08, -.1 + (i >> 1) * .14, g));
-    a = { hp: 5, h: .15, rr: .4, walk: 1.2, run: 3, meat: 1, n: 'Cangrejo' };
+    a = { hp: 5, h: .15, rr: .4, walk: 1.2, run: 3, meat: 1, n: 'Cangrejo', shy: 3 };
+  } else if (kind === 'deer') {
+    const m = M(0xa9794a), L = .78; quadLegs(g, m, .15, .36, L, legs, .8);
+    mesh(new THREE.BoxGeometry(.42, .46, 1.0), m, 0, L + .2, 0, g); mesh(new THREE.BoxGeometry(.16, .5, .18), m, 0, L + .55, .48, g).rotation.x = .45;
+    mesh(new THREE.BoxGeometry(.2, .22, .4), m, 0, L + .8, .66, g); mesh(new THREE.BoxGeometry(.12, .1, .06), M(0xf2efe6), 0, L + .35, -.52, g);
+    for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(.05, .16, 4), m, s * .1, L + .97, .58, g);
+    if (Math.random() < .5) for (const s of [-1, 1]) { const an = new THREE.Group(), am = M(0xd8c8a0); an.position.set(s * .07, L + .92, .6); an.rotation.z = -s * .35; g.add(an); mesh(new THREE.BoxGeometry(.03, .38, .03), am, 0, .19, 0, an); mesh(new THREE.BoxGeometry(.03, .18, .03), am, 0, .28, .08, an).rotation.x = .7; mesh(new THREE.BoxGeometry(.03, .16, .03), am, 0, .16, -.07, an).rotation.x = -.6; }
+    a = { hp: 34, h: .95, rr: .8, walk: 1.5, run: 9.5, meat: 3, hide: 1, n: 'Ciervo', shy: 16 };
+  } else if (kind === 'wolf') {
+    const m = M(Math.random() < .5 ? 0x6e6e72 : 0x5a5450), L = .52; quadLegs(g, m, .13, .32, L, legs, .85);
+    mesh(new THREE.BoxGeometry(.36, .38, .9), m, 0, L + .14, 0, g); mesh(new THREE.BoxGeometry(.28, .26, .32), m, 0, L + .32, .56, g); mesh(new THREE.BoxGeometry(.14, .12, .2), M(0x3a3634), 0, L + .26, .78, g);
+    for (const s of [-1, 1]) { mesh(new THREE.ConeGeometry(.06, .16, 4), m, s * .09, L + .52, .5, g); mesh(new THREE.SphereGeometry(.03, 5, 4), B(0xffd060), s * .08, L + .38, .72, g); }
+    mesh(new THREE.BoxGeometry(.1, .1, .45), m, 0, L + .18, -.6, g).rotation.x = .6;
+    a = { hp: 38, h: .7, rr: .7, walk: 1.7, run: 8, meat: 1, hide: 1, n: 'Lobo', agg: 15, dmg: 8, night: true };
+  } else if (kind === 'bear') {
+    const m = M(0x4a3222), L = .62; quadLegs(g, m, .3, .5, L, legs, 2.2);
+    mesh(new THREE.BoxGeometry(.85, .8, 1.45), m, 0, L + .32, 0, g); mesh(new THREE.BoxGeometry(.48, .44, .46), m, 0, L + .5, .88, g); mesh(new THREE.BoxGeometry(.22, .18, .2), M(0x2a1c12), 0, L + .42, 1.18, g);
+    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.09, 6, 4), m, s * .2, L + .76, .82, g);
+    a = { hp: 130, h: 1.1, rr: 1.1, walk: 1.2, run: 6.4, meat: 5, hide: 3, n: 'Oso', agg: 11, dmg: 16 };
+  } else if (kind === 'monkey') {
+    const m = M(0x6a4a2a), L = .32; quadLegs(g, m, .1, .16, L, legs, .7);
+    mesh(new THREE.BoxGeometry(.26, .26, .44), m, 0, L + .1, 0, g); mesh(new THREE.SphereGeometry(.15, 8, 6), m, 0, L + .32, .26, g); mesh(new THREE.SphereGeometry(.1, 7, 5), M(0xd8b088), 0, L + .29, .36, g);
+    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.05, 5, 4), M(0xd8b088), s * .15, L + .35, .24, g);
+    mesh(new THREE.BoxGeometry(.05, .05, .6), m, 0, L + .4, -.38, g).rotation.x = -.9;
+    a = { hp: 12, h: .45, rr: .45, walk: 1.6, run: 7.5, meat: 1, n: 'Mono', shy: 8 };
+  } else if (kind === 'snake') {
+    const segs = []; for (let i = 0; i < 8; i++) segs.push(mesh(new THREE.BoxGeometry(.12 - i * .006, .09, .22), M(i % 2 ? 0x4a6a2a : 0xc8b03a), 0, .06, .3 - i * .2, g));
+    mesh(new THREE.BoxGeometry(.16, .1, .18), M(0x3a5a22), 0, .07, .46, g); mesh(new THREE.BoxGeometry(.02, .01, .08), B(0xd03030), 0, .06, .58, g);
+    a = { hp: 14, h: .1, rr: .45, walk: .9, run: 3.2, meat: 1, n: 'Serpiente', agg: 5, dmg: 6, segs };
+  } else if (kind === 'scorpion') {
+    const m = M(0x3a2a1a); mesh(new THREE.BoxGeometry(.28, .12, .42), m, 0, .12, 0, g);
+    for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(.06, .05, .2), m, s * .16, .12, .3, g); mesh(new THREE.BoxGeometry(.12, .06, .1), m, s * .2, .12, .42, g); for (let k = 0; k < 3; k++) legs.push(mesh(new THREE.BoxGeometry(.2, .03, .03), m, s * .22, .07, -.1 + k * .1, g)); }
+    let ty = .16, tz = -.22; for (let k = 0; k < 4; k++) { mesh(new THREE.BoxGeometry(.08, .08, .1), m, 0, ty, tz, g); ty += .1; tz += k * .04 - .03; }
+    mesh(new THREE.ConeGeometry(.035, .12, 4), M(0xb03030), 0, ty, tz + .06, g).rotation.x = 2;
+    a = { hp: 12, h: .15, rr: .45, walk: 1, run: 3.6, meat: 1, n: 'Escorpión', agg: 5, dmg: 7 };
+  } else if (kind === 'turtle') {
+    const m = M(0x4a6a3a); mesh(new THREE.SphereGeometry(.42, 9, 5, 0, 6.3, 0, 1.6), M(0x5a5a2a), 0, .08, 0, g).scale.set(1, .7, 1.25);
+    mesh(new THREE.SphereGeometry(.1, 7, 5), m, 0, .14, .58, g);
+    for (const [lx, lz] of [[-.32, .3], [.32, .3], [-.3, -.3], [.3, -.3]]) legs.push(mesh(new THREE.BoxGeometry(.18, .05, .12), m, lx, .07, lz, g));
+    a = { hp: 26, h: .2, rr: .55, walk: .35, run: .6, meat: 2, n: 'Tortuga' };
+  } else if (kind === 'duck' || kind === 'heron') {
+    const her = kind === 'heron', L = her ? .7 : .14, bm = M(her ? 0xd8dcd8 : 0x8a6a4a);
+    for (const s of [-1, 1]) legs.push(mesh(new THREE.BoxGeometry(.03, L, .03), M(her ? 0x8a8a6a : 0xe08a2a), s * .06, L / 2, 0, g));
+    mesh(new THREE.SphereGeometry(her ? .2 : .17, 8, 6), bm, 0, L + .12, 0, g).scale.set(.9, .85, 1.5);
+    if (her) { mesh(new THREE.BoxGeometry(.05, .5, .05), bm, 0, L + .4, .18, g).rotation.x = .25; mesh(new THREE.SphereGeometry(.07, 6, 5), bm, 0, L + .66, .25, g); mesh(new THREE.ConeGeometry(.025, .3, 4), M(0xd8a020), 0, L + .64, .42, g).rotation.x = Math.PI / 2; }
+    else { mesh(new THREE.SphereGeometry(.1, 7, 5), M(0x2a6a3a), 0, L + .3, .18, g); mesh(new THREE.BoxGeometry(.07, .03, .1), M(0xe0a020), 0, L + .28, .3, g); }
+    a = her ? { hp: 10, h: .9, rr: .45, walk: .8, run: 7, meat: 1, feather: 2, n: 'Garza', shy: 10 } : { hp: 6, h: .3, rr: .4, walk: .9, run: 6, meat: 1, feather: 2, n: 'Pato', shy: 7 };
   } else {
-    mesh(new THREE.BoxGeometry(.18, .16, .55), M(0xf2f2ee), 0, 0, 0, g); mesh(new THREE.BoxGeometry(.08, .04, .14), M(0xe0a020), 0, 0, .33, g);
-    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.x = s * .08; g.add(w); mesh(new THREE.BoxGeometry(.7, .03, .25), M(0xdedede), s * .35, 0, 0, w); legs.push(w); }
-    a = { hp: 999, h: 0, rr: 0, n: 'Gaviota', cx: x, cz: z, rad: rand(12, 30), alt: rand(14, 24), ph: rand(0, 6.28), spd: rand(.25, .45) * (Math.random() < .5 ? -1 : 1) };
+    const bat = kind === 'bat', par = kind === 'parrot';
+    const bc = bat ? 0x1a1a1e : par ? [0xd8322a, 0x2a7ad8, 0x2aa84a][Math.random() * 3 | 0] : 0xf2f2ee, wc = bat ? 0x2a2a30 : par ? 0xe8c030 : 0xdedede;
+    mesh(new THREE.BoxGeometry(.18, .16, bat ? .3 : .55), M(bc), 0, 0, 0, g); mesh(new THREE.BoxGeometry(.08, .04, .14), M(bat ? 0x1a1a1e : 0xe0a020), 0, 0, .33, g);
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.x = s * .08; g.add(w); mesh(new THREE.BoxGeometry(bat ? .45 : .7, .03, .25), M(wc), s * (bat ? .22 : .35), 0, 0, w); legs.push(w); }
+    a = { hp: 999, h: 0, rr: 0, fly: true, n: bat ? 'Murciélago' : par ? 'Loro' : 'Gaviota', cx: x, cz: z, rad: rand(12, 30), alt: rand(14, 24), ph: rand(0, 6.28), spd: rand(.25, .45) * (Math.random() < .5 ? -1 : 1), flap: bat ? 22 : 9 };
   }
   g.position.set(x, H(x, z), z); scene.add(g);
   Object.assign(a, { kind, g, legs, t: rand(0, 9), tx: x, tz: z, wait: rand(0, 3), flee: 0, charge: 0, cd: 0, dead: 0 }); animals.push(a); return a;
 }
-const FAUNA = { boar: [[0, 1], 12], rabbit: [[0], 8], crab: [[0, 1, 2, 3], 10], goat: [[4], 6], lizard: [[2], 6] };
-const crabOK = h => h > SEA + .1 && h < SEA + 1.2;
+const shore = h => h > SEA + .1 && h < SEA + 1.2;
+const FAUNA = [['boar', [0, 1], 12], ['rabbit', [0], 10], ['deer', [0], 9], ['wolf', [0], 3], ['wolf', [4], 6], ['bear', [4], 3], ['crab', [0, 1, 2, 3], 12, shore], ['turtle', [0, 1, 2], 6, shore],
+  ['goat', [4], 8], ['lizard', [2], 8], ['scorpion', [2], 7], ['monkey', [1], 10], ['snake', [1, 3], 9], ['duck', [0, 1], 8, h => h > SEA + .2 && h < SEA + 2.6], ['heron', [3], 7, h => h > SEA - .5]];
 function populate() {
-  for (const k in FAUNA) { const [zs, n] = FAUNA[k]; for (let i = animals.filter(a => a.kind === k).length; i < n; i++) { const s = spot(zs, 14, k === 'crab' ? crabOK : h => h > SEA + 1.2); if (s && (state === 'menu' || Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > 25)) makeAnimal(k, s[0], s[1]); } }
+  FAUNA.forEach(([k, zs, n, cond], fi) => { for (let i = animals.filter(a => a.fi === fi && !a.dead).length; i < n; i++) { const s = spot(zs, 14, cond || (h => h > SEA + 1.2)); if (s && (state === 'menu' || Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > 25)) makeAnimal(k, s[0], s[1]).fi = fi; } });
 }
 for (let i = 0; i < 8; i++) { const a = rand(0, 6.28); makeAnimal('gull', Math.cos(a) * 145, Math.sin(a) * 145); }
+for (let i = 0; i < 8; i++) { const p = makeAnimal('parrot', 100 + rand(-25, 25), rand(-40, 50)); p.alt = rand(11, 18); p.rad = rand(6, 18); }
+for (const cv of caveList) for (let i = 0; i < 4; i++) { const b = makeAnimal('bat', cv.c.x + rand(-4, 4), cv.c.z + rand(-4, 4)); b.alt = cv.c.y + rand(4, 6.5); b.rad = rand(3, 8); b.spd = rand(.8, 1.4) * (Math.random() < .5 ? -1 : 1); }
+let alphaWolf = null;
 function hitAnimal(a, d) {
   a.hp -= d; sfx.hit(); _a.copy(a.g.position).setY(a.g.position.y + a.h); burst(_a, 0xb02a2a, 6, 2, .07);
-  if (a.hp <= 0 && !a.dead) { a.dead = 1; stats.hunt++; if (a.kind === 'boar') stats.boars++; give('meat', a.meat); if (a.hide) give('hide', a.hide); toast(`Cazaste: ${a.n}`); return; }
-  if ((a.kind === 'boar' || a.kind === 'goat') && Math.random() < .55) { a.charge = 2.5; toast(`¡${a.kind === 'boar' ? 'El jabalí' : 'La cabra'} te embiste!`, true); } else a.flee = 4;
+  if (a.hp <= 0 && !a.dead) {
+    a.dead = 1; stats.hunt++; if (a.kind === 'boar') stats.boars++; give('meat', a.meat); if (a.hide) give('hide', a.hide); if (a.feather) give('feather', a.feather); toast(`Cazaste: ${a.n}`);
+    if (a.alpha) { const q = sq('alpha'); if (q.st === 'active') { q.st = 'ret'; toast('El lobo alfa cayó. Vuelve con Tukan.'); hudDirty = true; } }
+    return;
+  }
+  if (a.agg) a.charge = 4;
+  else if ((a.kind === 'boar' || a.kind === 'goat') && Math.random() < .55) { a.charge = 2.5; toast(`¡${a.kind === 'boar' ? 'El jabalí' : 'La cabra'} te embiste!`, true); } else a.flee = 4;
 }
 let faunaT = 20;
 function updAnimals(dt, t) {
   faunaT -= dt; if (faunaT <= 0) { faunaT = 30; populate(); }
   for (let i = animals.length - 1; i >= 0; i--) {
     const a = animals[i], g = a.g; a.t += dt;
-    if (a.kind === 'gull') { a.ph += a.spd * dt; g.position.set(a.cx + Math.cos(a.ph) * a.rad, a.alt + Math.sin(t + a.ph) * 1.5, a.cz + Math.sin(a.ph) * a.rad); g.rotation.y = -a.ph + (a.spd > 0 ? 0 : Math.PI); g.rotation.z = a.spd > 0 ? -.3 : .3; const f = Math.sin(t * 9 + a.ph) * .5; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; continue; }
+    if (a.fly) { if (state !== 'menu') { g.visible = Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 160; if (!g.visible) continue; } a.ph += a.spd * dt; g.position.set(a.cx + Math.cos(a.ph) * a.rad, a.alt + Math.sin(t + a.ph) * (a.kind === 'bat' ? .6 : 1.5), a.cz + Math.sin(a.ph) * a.rad); g.rotation.y = -a.ph + (a.spd > 0 ? 0 : Math.PI); g.rotation.z = a.spd > 0 ? -.3 : .3; const f = Math.sin(t * a.flap + a.ph) * .5; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; continue; }
     if (a.dead) { a.dead -= dt; g.rotation.z = Math.min(1.5, g.rotation.z + dt * 4); if (a.dead <= 0) { scene.remove(g); animals.splice(i, 1); } continue; }
     const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
-    if (d > 120) continue;
-    if ((a.kind === 'rabbit' || a.kind === 'lizard') && d < 7 && state !== 'menu') a.flee = 2;
-    if (a.kind === 'crab' && d < 3 && state !== 'menu') a.flee = 1.5;
+    g.visible = state === 'menu' || d < 120; if (d > 120) continue;
+    if (a.shy && d < a.shy && state !== 'menu') a.flee = Math.max(a.flee, 2);
+    if (a.agg && state === 'play' && !P.cave && a.charge <= 0 && d < a.agg && (!a.night || isNight() || P.zone === 4)) { a.charge = 3; if (!a.warned) { a.warned = true; toast(`¡${a.n} al ataque!`, true); } }
     let mx = 0, mz = 0, sp = 0; a.cd -= dt;
-    if (a.charge > 0) { a.charge -= dt; mx = dx / d; mz = dz / d; sp = 5.5; if (d < 1.4 && a.cd <= 0) { a.cd = 1; hurt(6); a.charge = 0; a.flee = 3; } }
+    if (a.charge > 0) { a.charge -= dt; mx = dx / d; mz = dz / d; sp = a.agg ? a.run * .85 : 5.5; if (d < a.rr + .9 && a.cd <= 0) { a.cd = a.agg ? 1.2 : 1; if (state === 'play' && !dlg) hurt(a.dmg || 6); if (!a.agg) { a.charge = 0; a.flee = 3; } } if (a.agg && d < 1 + a.rr) sp = 0; }
     else if (a.flee > 0) { a.flee -= dt; mx = -dx / d; mz = -dz / d; sp = a.run; }
     else {
       const tx = a.tx - g.position.x, tz = a.tz - g.position.z, td = Math.hypot(tx, tz);
-      if (td < .5) { a.wait -= dt; if (a.wait <= 0) { const r = a.kind === 'crab' ? 4 : 10, nx = g.position.x + rand(-r, r), nz = g.position.z + rand(-r, r), h = H(nx, nz); if (a.kind === 'crab' ? h > SEA && h < SEA + 1.4 : h > SEA + 1) { a.tx = nx; a.tz = nz; } a.wait = rand(2, 6); } }
+      if (td < .5) { a.wait -= dt; if (a.wait <= 0) { const sh = a.kind === 'crab' || a.kind === 'turtle', r = sh ? 4 : 10, nx = g.position.x + rand(-r, r), nz = g.position.z + rand(-r, r), h = H(nx, nz); if (sh ? h > SEA && h < SEA + 1.4 : a.kind === 'heron' ? h > SEA - .5 : h > SEA + 1) { a.tx = nx; a.tz = nz; } a.wait = rand(2, 6); } }
       else { mx = tx / td; mz = tz / td; sp = a.walk; }
     }
     if (sp) {
       const nx = g.position.x + mx * sp * dt, nz = g.position.z + mz * sp * dt;
-      if (H(nx, nz) > SEA - .2 && Math.hypot(nx, nz) < 170) { g.position.x = nx; g.position.z = nz; } else { a.tx = g.position.x; a.tz = g.position.z; a.flee = 0; }
+      if (H(nx, nz) > (a.kind === 'heron' ? SEA - .6 : SEA - .2) && Math.hypot(nx, nz) < 170) { g.position.x = nx; g.position.z = nz; } else { a.tx = g.position.x; a.tz = g.position.z; a.flee = 0; }
       g.rotation.y = a.kind === 'crab' ? Math.atan2(mx, mz) + Math.PI / 2 : Math.atan2(mx, mz);
     }
     g.position.y = H(g.position.x, g.position.z) + (a.kind === 'rabbit' && sp ? Math.abs(Math.sin(a.t * 12)) * .25 : 0);
     const sw = sp ? Math.sin(a.t * (6 + sp * 2)) * .7 : 0; a.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw);
+    if (a.segs) a.segs.forEach((sg, k) => sg.position.x = Math.sin(a.t * 8 - k * .9) * .07 * (sp ? 1.6 : .4));
   }
 }
 
@@ -631,6 +880,7 @@ addEventListener('keydown', e => {
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (state === 'intro') { if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') endIntro(); return; }
+  if (state === 'cine') { if (!e.repeat && (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape')) endCine(true); return; }
   if ((state !== 'play' && state !== 'ending') || e.repeat) return;
   if (paused()) { if (e.code === 'KeyP' || e.code === 'Escape') resumeGame(); return; }
   if (!uiOpen && !dlg && (e.code === 'KeyP' || (e.code === 'Escape' && noLock))) { pauseGame(); return; }
@@ -648,7 +898,8 @@ addEventListener('keydown', e => {
     case 'KeyM': openUI('map'); break;
     case 'KeyF': eatBest(); break;
     case 'KeyL': if (eq.acc === 'lamp') { lampOn = !lampOn; tone(1200, .05, 'square', .04); } else toast(inv.lamp ? 'Equipa la linterna en el inventario (I)' : 'No tienes linterna'); break;
-    case 'Digit1': equip('hand'); break; case 'Digit2': equip('axe'); break; case 'Digit3': equip('spear'); break; case 'Digit4': equip('machete'); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': equip(HOT()[+e.code.slice(5) - 1]); break;
+    case 'KeyG': useEMP(); break;
   }
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -663,31 +914,98 @@ function equip(id) {
 }
 function unequip(slot) { eq[slot] = null; if (slot === 'acc') lampOn = false; hudDirty = true; }
 function consume(id) {
+  if (id === 'emp') { useEMP(); return; }
   const it = ITEMS[id]; if (!it || !inv[id]) return;
   if (it.t === 'food' && P.food > 98 && !(it.hp > 0 && P.hp < 100)) { toast('No tienes hambre'); return; }
   if (it.t === 'med' && P.hp >= 100) { toast('Tu salud está completa'); return; }
   inv[id]--; if (it.food) P.food = Math.min(100, P.food + it.food); if (it.hp) P.hp = clamp(P.hp + it.hp, 1, 100);
   sfx.eat(); toast(`${it.t === 'med' ? 'Usaste' : 'Comiste'}: ${it.n}`); hudDirty = true;
 }
-function eatBest() { const f = ['cooked', 'berries', 'tuna', 'mush', 'ration', 'meat'].find(k => inv[k] > 0); if (f) consume(f); else toast('No tienes comida. Busca bayas, hongos o caza.'); }
+function eatBest() { const f = ['stew', 'cooked', 'berries', 'tuna', 'mush', 'ration', 'meat'].find(k => inv[k] > 0); if (f) consume(f); else toast('No tienes comida. Busca bayas, hongos o caza.'); }
 const nearFire = () => fire.visible && fire.position.distanceTo(P.pos) < 5;
 const RECIPES = [
-  { id: 'fire', n: 'Fogata', d: 'Calienta, cura y ahuyenta a los robots.', need: { wood: 5, stone: 3 }, unlock: () => reached('fire'), done: () => fire.visible, make: placeFire },
-  { id: 'spear', n: 'Lanza', d: 'Arma de gran alcance.', need: { wood: 4, stone: 3 }, unlock: () => reached('spear'), done: () => inv.spear > 0, make: () => { give('spear', 1); flags.spear = true; equip('spear'); } },
-  { id: 'coat', n: 'Abrigo de piel', d: 'Ropa para el frío de los Picos Helados.', need: { hide: 3 }, unlock: () => true, done: () => inv.coat > 0, make: () => { give('coat', 1); equip('coat'); } },
-  { id: 'cook', n: 'Carne asada', d: 'Asa 1 carne cruda. Hay que estar junto a la fogata.', need: { meat: 1 }, unlock: () => true, near: nearFire, make: () => give('cooked', 1) },
-  { id: 'salve', n: 'Ungüento de hongos', d: '+30 salud al usarlo.', need: { mush: 3 }, unlock: () => true, make: () => give('salve', 1) }
+  { id: 'fire', c: 'Campamento', n: 'Fogata', d: 'Calienta, cura, funde metal y ahuyenta a los robots.', need: { wood: 5, stone: 3 }, unlock: () => reached('fire'), done: () => fire.visible, make: placeFire },
+  { id: 'shelter', c: 'Campamento', n: 'Refugio', d: 'Te protege de la tormenta. De noche puedes dormir en él hasta el amanecer.', need: { wood: 8, rope: 3 }, unlock: () => reached('night'), done: () => shelter.visible, make: placeShelter },
+  { id: 'rope', c: 'Materiales', n: 'Cuerda', d: 'Trenza 2 fibras.', need: { fiber: 2 }, unlock: () => true, make: () => give('rope', 1) },
+  { id: 'ingot', c: 'Materiales', n: 'Lingote de hierro', d: 'Funde mineral de hierro con carbón. Junto a la fogata.', need: { iron: 2, coal: 1 }, unlock: () => reached('mine'), near: nearFire, make: () => { give('ingot', 1); stats.ingots++; } },
+  { id: 'spear', c: 'Armas y herramientas', n: 'Lanza', d: 'Arma de gran alcance. Daño 32.', need: { wood: 4, stone: 3 }, unlock: () => reached('spear'), done: () => inv.spear > 0, make: () => { give('spear', 1); flags.spear = true; equip('spear'); } },
+  { id: 'pick', c: 'Armas y herramientas', n: 'Pico de piedra', d: 'Para picar vetas de minerales en las cuevas.', need: { wood: 3, stone: 3, rope: 1 }, unlock: () => reached('tomas'), done: () => inv.pick > 0 || inv.ironpick > 0, make: () => { give('pick', 1); equip('pick'); } },
+  { id: 'ironpick', c: 'Armas y herramientas', n: 'Pico de hierro', d: 'Rompe cristal y hielo.', need: { ingot: 2, wood: 2, rope: 1 }, unlock: () => reached('ingot'), done: () => inv.ironpick > 0, make: () => { give('ironpick', 1); equip('ironpick'); } },
+  { id: 'bow', c: 'Armas y herramientas', n: 'Arco', d: 'Dispara flechas a distancia (clic). Daño 30.', need: { wood: 4, rope: 2 }, unlock: () => reached('spear'), done: () => inv.bow > 0, make: () => { give('bow', 1); equip('bow'); } },
+  { id: 'arrow', c: 'Armas y herramientas', n: '4 flechas', d: 'Munición para el arco.', need: { wood: 1, stone: 1, feather: 1 }, unlock: () => reached('spear'), make: () => give('arrow', 4) },
+  { id: 'sword', c: 'Armas y herramientas', n: 'Espada de hierro', d: 'Rápida y fuerte. Daño 40.', need: { ingot: 3, wood: 1, hide: 1 }, unlock: () => reached('ingot'), done: () => inv.sword > 0, make: () => { give('sword', 1); equip('sword'); } },
+  { id: 'emp', c: 'Armas y herramientas', n: 'Pulso EMP', d: 'Tecla G: destruye a todos los robots a 14 m.', need: { crystal: 1, copper: 2, scrap: 2 }, unlock: () => reached('radio'), make: () => { give('emp', 1); flags.empMade = true; } },
+  { id: 'coat', c: 'Ropa', n: 'Abrigo de piel', d: 'Ropa para el frío de los Picos Helados.', need: { hide: 3 }, unlock: () => true, done: () => inv.coat > 0, make: () => { give('coat', 1); equip('coat'); } },
+  { id: 'copperarmor', c: 'Ropa', n: 'Armadura de cobre', d: 'Reduce el daño un 50 %.', need: { copper: 5, hide: 2, rope: 1 }, unlock: () => reached('ingot'), done: () => inv.copperarmor > 0, make: () => { give('copperarmor', 1); equip('copperarmor'); } },
+  { id: 'cook', c: 'Comida y medicina', n: 'Carne asada', d: 'Asa 1 carne cruda junto a la fogata.', need: { meat: 1 }, unlock: () => true, near: nearFire, make: () => give('cooked', 1) },
+  { id: 'stew', c: 'Comida y medicina', n: 'Guiso de hongos', d: 'Carne y hongos junto a la fogata. +55 hambre, +15 salud.', need: { meat: 1, mush: 2 }, unlock: () => true, near: nearFire, make: () => give('stew', 1) },
+  { id: 'bandage', c: 'Comida y medicina', n: 'Venda', d: '+40 salud. Hecha con 3 fibras.', need: { fiber: 3 }, unlock: () => true, make: () => give('bandage', 1) },
+  { id: 'salve', c: 'Comida y medicina', n: 'Ungüento de hongos', d: '+30 salud al usarlo.', need: { mush: 3 }, unlock: () => true, make: () => give('salve', 1) }
 ];
 const canPay = need => Object.keys(need).every(k => (inv[k] || 0) >= need[k]);
 function craft(id) {
   const r = RECIPES.find(r => r.id === id); if (!r || !r.unlock() || (r.done && r.done()) || !canPay(r.need)) return;
-  if (r.near && !r.near()) { toast('Acércate a la fogata para asar'); return; }
+  if (r.near && !r.near()) { toast('Acércate a una fogata encendida'); return; }
   for (const k in r.need) inv[k] -= r.need[k]; r.make(); sfx.craft(); toast(`Fabricaste: ${r.n}`); hudDirty = true;
 }
+function frontSpot(d) { let fx = P.pos.x - Math.sin(P.yaw) * d, fz = P.pos.z - Math.cos(P.yaw) * d; if (P.cave && !caveInside(P.cave, fx, fz, 1)) { fx = P.pos.x; fz = P.pos.z; } return [fx, fz]; }
 function placeFire() {
-  const fx = P.pos.x - Math.sin(P.yaw) * 2.6, fz = P.pos.z - Math.cos(P.yaw) * 2.6;
-  fire.position.set(fx, H(fx, fz), fz); fire.visible = true; addCol(fx, fz, .8); flags.fire = true;
+  const [fx, fz] = frontSpot(2.6);
+  fire.position.set(fx, baseH(fx, fz), fz); fire.visible = true; fireCol.x = fx; fireCol.z = fz; fireCol.on = true; flags.fire = true;
   fireLight.position.set(fx, fire.position.y + 1.5, fz);
+}
+const fireCol = addCol(0, 0, .8); fireCol.on = false;
+// Refugio: techo de hojas para la tormenta y para dormir
+const shelter = new THREE.Group(); shelter.visible = false; scene.add(shelter);
+const shelterCols = [0, 1, 2, 3].map(() => { const c = addCol(0, 0, .2); c.on = false; return c; });
+{ const th = M(0x6b8a3a), th2 = M(0x8a7a3a);
+  for (const [x, z, h] of [[-1.4, -1.1, 2.4], [1.4, -1.1, 2.4], [-1.4, 1.1, 1.4], [1.4, 1.1, 1.4]]) mesh(new THREE.CylinderGeometry(.08, .1, h, 5), mTrunk, x, h / 2, z, shelter);
+  mesh(new THREE.BoxGeometry(3.3, .14, 2.9), th, 0, 1.92, 0, shelter).rotation.x = .45;
+  for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.12, .1, 3), th2, -1.4 + i * .7, 2, 0, shelter).rotation.x = .45;
+  mesh(new THREE.BoxGeometry(1.6, .12, 1), M(0x7a8a4a), 0, .1, -.2, shelter); }
+function placeShelter() {
+  const [x, z] = frontSpot(3.5); shelter.position.set(x, baseH(x, z), z); shelter.rotation.y = P.yaw; shelter.visible = true; shelter.updateMatrixWorld(true);
+  [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]].forEach(([lx, lz], i) => { const w = shelter.localToWorld(new V3(lx, 0, lz)); Object.assign(shelterCols[i], { x: w.x, z: w.z, on: true }); });
+  shelterInt.pos.set(x, shelter.position.y + 1, z); toast('Refugio listo: protege de la tormenta. De noche, E para dormir');
+}
+const sheltered = () => shelter.visible && Math.hypot(P.pos.x - shelter.position.x, P.pos.z - shelter.position.z) < 3.2;
+// Pulso EMP
+const empRing = mesh(new THREE.TorusGeometry(1, .15, 6, 40), B(0x6fe0ff, { transparent: true, opacity: .8, depthWrite: false }), 0, -99, 0, scene); empRing.rotation.x = Math.PI / 2; let empT = -1;
+function useEMP() {
+  if (!inv.emp) { toast(reached('radio') ? 'No tienes pulsos EMP (fabrícalos con C)' : 'No tienes pulsos EMP'); return; }
+  inv.emp--; hudDirty = true; empT = 0; empRing.position.set(P.pos.x, P.pos.y + 1, P.pos.z); sfx.boom(); tone(1800, .6, 'sawtooth', .06, 200); flags.empUsed = true;
+  let n = 0; for (const a of aliens) if (!a.dead && a.g.position.distanceTo(P.pos) < 14) { hitAlien(a, a.boss ? 160 : 999); n++; }
+  toast(n ? `¡Pulso EMP! ${n} robots fritos` : 'Pulso EMP… no había robots cerca');
+}
+// Flechas
+const arrows = [], gArrow = new THREE.CylinderGeometry(.018, .018, .75, 4); gArrow.rotateX(Math.PI / 2);
+function shoot() {
+  if (!inv.arrow) { toast('No tienes flechas: madera, piedra y una pluma (C)'); return; }
+  inv.arrow--; hudDirty = true; const dir = lookDir().clone(), m = mesh(gArrow, M(0x8a6a3a), 0, 0, 0, scene);
+  m.position.copy(camera.position).addScaledVector(dir, .7); arrows.push({ m, v: dir.multiplyScalar(52), life: 3, stuck: 0 }); tone(320, .12, 'triangle', .09, 120);
+}
+function arrowHit(p) {
+  const near = (c, r) => p.distanceToSquared(c) < r * r;
+  for (const a of aliens) if (!a.dead && near(_tmp.copy(a.g.position).setY(a.g.position.y + 1.3 * a.sc), .95 * a.sc)) return ['alien', a];
+  for (const a of animals) if (!a.dead && !a.fly && near(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr + .25)) return ['animal', a];
+  for (const w of tribals) if (w.st === 'hostile' && near(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6)) return ['tribal', w];
+  for (const e of eggs) if (!e.dead && nest.visible) { e.m.getWorldPosition(_tmp); if (near(_tmp, 1)) return ['egg', e]; }
+  for (const k in GEN) { const G = GEN[k]; if (!G.dead && (near(_tmp.copy(G.pos).setY(G.pos.y + 1.5), 1.7) || near(_tmp.copy(G.pos).setY(G.pos.y + 4.5), 1.5))) return ['gen', G]; }
+  return null;
+}
+function updArrows(dt) {
+  for (let i = arrows.length - 1; i >= 0; i--) {
+    const ar = arrows[i];
+    if (ar.stuck) { ar.stuck -= dt; if (ar.stuck <= 0) { scene.remove(ar.m); arrows.splice(i, 1); } continue; }
+    ar.life -= dt; let done = false;
+    for (let k = 0; k < 3 && !done; k++) {
+      ar.v.y -= 9 * dt / 3; ar.m.position.addScaledVector(ar.v, dt / 3);
+      const h = arrowHit(ar.m.position); const dmg = WEAP.bow.dmg * (eq.acc === 'fang' ? 1.25 : 1);
+      if (h) { done = true; scene.remove(ar.m); arrows.splice(i, 1); applyHit(h[0], h[1], dmg); }
+      else if (ar.m.position.y < baseH(ar.m.position.x, ar.m.position.z) + .05 || ar.life <= 0) { done = true; ar.stuck = 6; }
+    }
+    if (!done) ar.m.lookAt(_a.copy(ar.m.position).add(ar.v));
+  }
 }
 
 // ---------- Interacción y ataque ----------
@@ -706,17 +1024,35 @@ function aimTarget(reach) {
   for (const a of aliens) if (!a.dead && !a.flee) test(_tmp.copy(a.g.position).setY(a.g.position.y + 1.3 * a.sc), .85 * a.sc, 'alien', a);
   for (const e of eggs) if (!e.dead && nest.visible) { e.m.getWorldPosition(_tmp); test(_tmp, 1, 'egg', e); }
   for (const k in GEN) { const G = GEN[k]; if (!G.dead) { test(_tmp.copy(G.pos).setY(G.pos.y + 1.5), 1.6, 'gen', G); test(_tmp.copy(G.pos).setY(G.pos.y + 4.5), 1.4, 'gen', G); } }
-  for (const a of animals) if (!a.dead && a.kind !== 'gull') test(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr, 'animal', a);
+  for (const a of animals) if (!a.dead && !a.fly && a.g.visible) test(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr, 'animal', a);
   for (const t of trees) if (t.fall < 0 && Math.abs(t.x - eye.x) < 6 && Math.abs(t.z - eye.z) < 6) test(_tmp.set(t.x, t.g.position.y + 1.3, t.z), .75, 'tree', t);
+  for (const w of tribals) if (w.st === 'hostile' && w.g.visible) test(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6, 'tribal', w);
+  if (P.cave) { for (const o of ores) if (o.cv === P.cave && o.chunks.visible) test(o.pos, 1.15, 'ore', o); for (const b of blocks) if (b.on && b.cv === P.cave) for (const p of b.pts) test(p, 1.5, 'block', b); }
   return best;
 }
 function attack() {
-  if (swingT > 0 || dlg || uiOpen) return; const w = WEAP[eq.weapon || 'hand']; swingT = swingMax = w.cd; sfx.swing();
+  if (swingT > 0 || dlg || uiOpen) return; const w = WEAP[eq.weapon || 'hand']; swingT = swingMax = w.cd;
+  if (w.bow) { shoot(); return; }
+  sfx.swing();
   const tg = aimTarget(w.reach); if (!tg) return;
-  if (tg.kind === 'alien') hitAlien(tg.o, w.dmg);
-  else if (tg.kind === 'animal') hitAnimal(tg.o, w.dmg);
-  else if (tg.kind === 'gen') { const G = tg.o; G.hp -= w.dmg; sfx.hit(); burst(_tmp.copy(G.pos).setY(G.pos.y + 3), 0xffd35a, 8, 3, .08); G.core.material.color.set(0xffffff); setTimeout(() => G.core.material.color.set(0xff3b30), 90); if (G.hp <= 0) destroyGen(G); }
-  else if (tg.kind === 'egg') { const e = tg.o; e.hp -= w.dmg; sfx.hit(); e.m.getWorldPosition(_tmp); burst(_tmp, 0x8fe0ff, 10, 3, .08); if (e.hp <= 0) { e.dead = true; e.m.visible = false; burst(_tmp, 0x58c8ff, 24, 5, .2); sfx.boom(); } }
+  applyHit(tg.kind, tg.o, w.dmg * (eq.acc === 'fang' ? 1.25 : 1), w);
+}
+function applyHit(kind, o, dmg, w = WEAP.bow) {
+  const tg = { kind, o };
+  if (tg.kind === 'alien') hitAlien(tg.o, dmg);
+  else if (tg.kind === 'animal') hitAnimal(tg.o, dmg);
+  else if (tg.kind === 'tribal') hitTribal(tg.o, dmg);
+  else if (tg.kind === 'ore') {
+    const o = tg.o, O = ORE[o.kind]; if (!w.mine) { toast('Necesitas un pico para picar minerales (C)'); return; } if (w.mine < O.lvl) { toast('El cristal solo se rompe con un pico de hierro'); return; }
+    o.hp--; tone(900, .06, 'square', .05, 500); noise(.1, .2, 2500); burst(_tmp.copy(o.pos), O.c === 0x1c1c1e ? 0x555555 : O.c, 7, 2.5, .08); shake = .08;
+    if (o.hp <= 0) { o.chunks.visible = false; o.hp = 3; o.regrow = 180; give(o.kind, o.kind === 'crystal' || o.kind === 'gold' ? 1 : (rand(1, 2.99) | 0)); stats.ores++; }
+  }
+  else if (tg.kind === 'block') {
+    const b = tg.o; if ((w.mine || 0) < (b.kind === 'ice' ? 2 : 1)) { toast(b.kind === 'ice' ? 'Este hielo es durísimo: necesitas un pico de hierro' : 'Necesitas un pico para apartar las rocas'); return; }
+    b.hp--; noise(.15, .3, 1800); burst(_tmp.copy(b.pts[(Math.random() * b.pts.length) | 0]), b.kind === 'ice' ? 0xbfefff : 0x8a7a6a, 10, 3, .12); shake = .15; if (b.hp <= 0) breakBlock(b);
+  }
+  else if (tg.kind === 'gen') { const G = tg.o; G.hp -= dmg; sfx.hit(); burst(_tmp.copy(G.pos).setY(G.pos.y + 3), 0xffd35a, 8, 3, .08); G.core.material.color.set(0xffffff); setTimeout(() => G.core.material.color.set(0xff3b30), 90); if (G.hp <= 0) destroyGen(G); }
+  else if (tg.kind === 'egg') { const e = tg.o; e.hp -= dmg; sfx.hit(); e.m.getWorldPosition(_tmp); burst(_tmp, 0x8fe0ff, 10, 3, .08); if (e.hp <= 0) { e.dead = true; e.m.visible = false; burst(_tmp, 0x58c8ff, 24, 5, .2); sfx.boom(); } }
   else if (tg.kind === 'tree') {
     const t = tg.o; if (!w.chop) { toast(inv.axe ? 'Equipa el hacha (tecla 2) para talar' : 'Necesitas un hacha para talar'); return; }
     t.hp -= w.chop; sfx.chop(); burst(_tmp.set(t.x, t.g.position.y + 1.2, t.z), 0xa57a4c, 6, 2.5, .09); t.inner.rotation.z = .04;
@@ -729,11 +1065,17 @@ ints.push({ pos: crate.position.clone().setY(crate.position.y + .5), r: 3, on: (
   toast('Hacha equipada (tecla 2). Linterna: L para encender.');
 } });
 const RADIO = new V3(C.x + 1.5, H(C.x, C.z) + 1, C.z + 2.6);
-ints.push({ pos: RADIO, r: 3.6, on: () => reached('radio') && !flags.radio, label: () => inv.part >= 3 ? 'Reparar la radio' : `Radio dañada (faltan ${3 - inv.part} piezas)`, act: () => {
-  if (inv.part < 3) { toast('Necesitas las 3 piezas de radio'); return; }
-  inv.part -= 3; sfx.radio(); flags.radio = true; hudDirty = true;
-  say([['Radio', '…*estática*… Aquí Halcón‑2, patrulla costera. ¿Hay alguien en la isla?'], ['Lucía', '¡Sí! ¡Somos supervivientes de la Esperanza‑7!'], ['Radio', 'Los vemos en el radar, pero no en la espesura. Enciendan una baliza en la colina del centro de la isla.'], ['Tomás', 'La colina del noreste del bosque. Vamos a necesitar mucha madera.']]);
+ints.push({ pos: RADIO, r: 3.6, on: () => reached('radio') && !flags.radio, label: () => inv.part >= 3 && inv.crystal >= 1 ? 'Reparar la radio' : inv.part < 3 ? `Radio dañada (faltan ${3 - inv.part} piezas)` : 'Radio: falta 1 cristal azul para la energía', act: () => {
+  if (inv.part < 3 || inv.crystal < 1) { toast('Necesitas las 3 piezas de radio y 1 cristal azul'); return; }
+  inv.part -= 3; inv.crystal--; sfx.radio(); flags.radio = true; hudDirty = true;
+  say([['Radio', '…*estática*… Aquí Halcón‑2, patrulla costera. ¿Hay alguien en la isla?'], ['Lucía', '¡Sí! ¡Somos supervivientes de la Esperanza‑7! Somos cuatro, con un niño.'], ['Radio', 'Los vemos en el radar. Pero cuidado: hay un ejército de robots en la isla. Cuando enciendan la señal, irán todos por ustedes.'], ['Radio', 'Si tienen cristal azul, armen un pulso EMP. Después enciendan una baliza en la colina del bosque.'], ['Tomás', 'Cristal, cobre y chatarra de robot para el EMP. Y mucha madera para la baliza. Manos a la obra.']]);
 } });
+const shelterInt = { pos: new V3(0, -99, 0), r: 3.6, on: () => shelter.visible && isNight() && !at('night') && !at('rescue') && !at('storm') && !storm.on, label: () => 'Dormir hasta el amanecer', act: sleep };
+ints.push(shelterInt);
+function sleep() {
+  if (aliens.some(a => !a.dead && !a.flee && a.g.position.distanceTo(P.pos) < 30)) { toast('No puedes dormir con robots cerca', true); return; }
+  fadeJump(() => { if (hour > 6.5) stats.day++; hour = 6.5; P.hp = Math.min(100, P.hp + 35); P.food = Math.max(5, P.food - 15); for (const a of aliens) if (!a.stay) a.flee = .01; toast(`Día ${stats.day}: dormiste bajo el refugio`); });
+}
 ints.push({ pos: BEACON.clone().setY(BEACON.y + 1), r: 4, on: () => at('beacon') && !flags.beacon, label: () => canPay({ wood: 10, stone: 6 }) ? 'Construir y encender la baliza' : `Baliza: necesitas 10 madera y 6 piedra (${inv.wood}/10, ${inv.stone}/6)`, act: () => {
   if (!canPay({ wood: 10, stone: 6 })) { toast('Te faltan materiales para la baliza'); return; }
   inv.wood -= 10; inv.stone -= 6; addCol(BEACON.x, BEACON.z, 1.3); beacon.visible = true; ring.visible = false; flags.beacon = true; beaconLight.position.set(BEACON.x, BEACON.y + 6, BEACON.z); sfx.craft(); hudDirty = true;
@@ -752,43 +1094,70 @@ function dlgNext() { if (!dlg) return; if (dlg.i < dlg.lines.length - 1) { dlg.i
 function dlgNo() { if (!dlg || !dlg.choice || dlg.i < dlg.lines.length - 1) return; dlg = null; $('dlg').classList.remove('on'); toast('Puedes volver cuando quieras.'); }
 
 // ---------- Misiones principales ----------
-let mi = 0, killBase = 0, rescueT = 0;
+let mi = 0, killBase = 0, rescueT = 0, stormT = 0;
+const cvT = (cv, p) => P.cave === cv ? p : cv.ent;
+const oreTg = (cv, kinds) => nearest(ores.filter(o => o.cv === cv && o.chunks.visible && kinds.includes(o.kind)).map(o => o.pos));
 const MQ = [
   { id: 'talk', t: 'Habla con Lucía', d: 'Está junto a los restos de la lanzadera.', tg: () => lucia.position, ok: () => flags.talk0 },
   { id: 'kit', t: 'Recupera el kit de supervivencia', d: 'Una caja naranja salió despedida en el choque.', tg: () => crate.position, ok: () => flags.kit },
   { id: 'wood', t: 'Consigue madera', d: 'Tala árboles con el hacha: mantén pulsado el clic.', p: () => `${Math.min(inv.wood, 8)}/8 madera`, ok: () => inv.wood >= 8 },
-  { id: 'gather', t: 'Reúne piedras y bayas', d: 'Las piedras grises y los arbustos rojos se recogen con E.', p: () => `${Math.min(inv.stone, 5)}/5 piedra · ${Math.min(inv.berries, 3)}/3 bayas`, ok: () => inv.stone >= 5 && inv.berries >= 3 },
+  { id: 'gather', t: 'Reúne piedras, bayas y fibra', d: 'Piedras grises, arbustos con frutos rojos y pasto alto amarillo (fibra). Todo con E.', p: () => `${Math.min(inv.stone, 5)}/5 piedra · ${Math.min(inv.berries, 3)}/3 bayas · ${Math.min(inv.fiber, 4)}/4 fibra`, ok: () => inv.stone >= 5 && inv.berries >= 3 && inv.fiber >= 4 },
   { id: 'fire', t: 'Construye una fogata', d: 'Abre Fabricar con C. Hazla cerca de la nave.', tg: () => shuttle.position, ok: () => flags.fire },
   { id: 'spear', t: 'Fabrica una lanza', d: 'Cae la noche. Junta 4 madera y 3 piedra y fabrícala (C).', p: () => `${inv.wood}/4 madera · ${inv.stone}/3 piedra`, ok: () => flags.spear },
-  { id: 'night', t: 'Sobrevive a la noche', d: 'Destruye a los robots. No se acercan al fuego.', p: () => `${Math.min(stats.kills - killBase, 6)}/6 robots`, ok: () => stats.kills - killBase >= 6 },
+  { id: 'night', t: 'Sobrevive a la noche', d: 'Destruye a los robots. No se acercan al fuego. Cuidado con los lobos.', p: () => `${Math.min(stats.kills - killBase, 6)}/6 robots`, ok: () => stats.kills - killBase >= 6 },
   { id: 'tomas', t: 'Encuentra a Tomás', d: 'Lucía lo vio correr hacia el norte siguiendo un pitido.', tg: () => tomas.position, ok: () => flags.talkT },
+  { id: 'pick', t: 'Fabrica un pico de piedra', d: 'Trenza cuerda con 2 fibras y fabrica el pico (C): 3 madera, 3 piedra y 1 cuerda.', p: () => `${Math.min(inv.rope, 1)}/1 cuerda · ${Math.min(inv.wood, 3)}/3 madera · ${Math.min(inv.stone, 3)}/3 piedra`, ok: () => inv.pick > 0 || inv.ironpick > 0 },
+  { id: 'mine', t: 'Explora la Cueva del Bosque', d: 'Entra (E), enciende la linterna (L) y pica las vetas: rojizas = hierro, negras = carbón. Después sal.', p: () => `${Math.min(inv.iron, 4)}/4 hierro · ${Math.min(inv.coal, 2)}/2 carbón`,
+    tg: () => { const cv = caves.bosque; if (P.cave !== cv) return inv.iron >= 4 && inv.coal >= 2 ? null : cv.ent; if (cv.rubble.on) return cv.rubble.pts[1]; if (inv.iron >= 4 && inv.coal >= 2) return cv.exitP; return oreTg(cv, inv.iron < 4 ? ['iron'] : ['coal']) || cv.exitP; }, ok: () => inv.iron >= 4 && inv.coal >= 2 && !P.cave },
+  { id: 'ingot', t: 'Funde dos lingotes de hierro', d: 'Junto a la fogata, abre Fabricar (C): cada lingote usa 2 hierro y 1 carbón.', p: () => `${Math.min(stats.ingots, 2)}/2 lingotes`, tg: () => fire.visible ? fire.position : null, ok: () => stats.ingots >= 2 },
   { id: 'genE', t: 'Destruye el generador del este', d: 'Una valla de energía cierra la Selva de las Lluvias. Golpea el generador hasta romperlo.', p: () => genP('selva'), tg: () => GEN.selva.pos, ok: () => GEN.selva.dead },
-  { id: 'partE', t: 'Busca la pieza en las ruinas de la selva', d: 'Llueve sin parar. La pieza brilla en azul sobre el altar.', tg: () => PARTS.selva, ok: () => flags.part_selva },
+  { id: 'nico', t: 'Encuentra a Nico en la selva', d: 'El hermanito de Lucía desapareció. Sigue las huellas hacia el este.', tg: () => VILLAGE, ok: () => flags.villageSeen },
+  { id: 'trial', t: 'La prueba de los guerreros', d: 'Vence a los tres guerreros. Al caer se rinden: nadie muere hoy.', p: () => `${Math.min(stats.yield, 3)}/3 guerreros`, tg: () => { const w = tribals.find(w => w.st === 'hostile'); return w ? w.g.position : VILLAGE; }, ok: () => stats.yield >= 3 },
+  { id: 'chief', t: 'Habla con Yara, la jefa', d: 'Los guerreros te respetan. Ahora te escucharán.', tg: () => yara.position, ok: () => flags.talkY },
+  { id: 'raid', t: '¡Defiende la aldea!', d: 'Los robots atacan. Pelea junto a los guerreros de la Marea.', p: () => `${Math.min(stats.raidK, 6)}/6 robots`, tg: () => { const a = aliens.find(a => a.raid && !a.dead); return a ? a.g.position : VILLAGE; }, ok: () => stats.raidK >= 6 },
+  { id: 'shelter', t: 'Construye un refugio', d: 'La tormenta apagó los fuegos. Fabrica un refugio (C): 8 madera y 3 cuerda.', p: () => `${Math.min(inv.wood, 8)}/8 madera · ${Math.min(inv.rope, 3)}/3 cuerda`, ok: () => shelter.visible },
+  { id: 'storm', t: 'Resiste la tormenta', d: 'Quédate bajo el refugio o junto al fuego. Los robots aprovechan la oscuridad.', p: () => `${Math.ceil(Math.max(stormT, 0))} s`, tg: () => shelter.position, ok: () => flags.stormStarted && stormT <= 0 },
+  { id: 'partE', t: 'Busca la pieza en las ruinas de la selva', d: 'Yara dice que los robots guardan algo brillante en las ruinas, al este.', tg: () => PARTS.selva, ok: () => flags.part_selva },
   { id: 'genS', t: 'Destruye el generador del sur', d: 'La valla del sur encierra las Dunas de Ceniza.', p: () => genP('desierto'), tg: () => GEN.desierto.pos, ok: () => GEN.desierto.dead },
   { id: 'partS', t: 'Recupera la pieza del dron caído', d: 'El calor te da hambre rápido: lleva comida. Las tunas de los cactus ayudan.', tg: () => PARTS.desierto, ok: () => flags.part_desierto },
-  { id: 'coat', t: 'Fabrica un abrigo de piel', d: 'En los Picos Helados te congelarás. Caza jabalíes o pide cuero a Mara en la selva.', p: () => `${Math.min(inv.hide, 3)}/3 cuero`, ok: () => inv.coat > 0 || inv.armor > 0 },
+  { id: 'ambush', t: '¡Emboscada en las dunas!', d: 'Los robots salieron de la arena. Destrúyelos.', p: () => `${Math.min(stats.ambK, 5)}/5 robots`, tg: () => { const a = aliens.find(a => a.amb && !a.dead); return a ? a.g.position : null; }, ok: () => stats.ambK >= 5 },
+  { id: 'coat', t: 'Fabrica un abrigo de piel', d: 'En los Picos Helados te congelarás. Jabalíes, ciervos y osos dan cuero; Mara también tiene.', p: () => `${Math.min(inv.hide, 3)}/3 cuero`, ok: () => inv.coat > 0 || inv.armor > 0 },
+  { id: 'ironpick', t: 'Fabrica un pico de hierro', d: 'La última pieza está tras una pared de hielo. Funde 2 lingotes más (hay hierro en las cuevas).', p: () => `${Math.min(inv.ingot, 2)}/2 lingotes`, ok: () => inv.ironpick > 0 },
   { id: 'genN', t: 'Destruye el generador del norte', d: 'La última valla protege los Picos Helados.', p: () => genP('montanas'), tg: () => GEN.montanas.pos, ok: () => GEN.montanas.dead },
-  { id: 'partN', t: 'Sube a la cumbre por la última pieza', d: 'Equípate el abrigo (I): sin él, el frío te quita salud.', tg: () => PARTS.montanas, ok: () => flags.part_montanas },
-  { id: 'radio', t: 'Repara la radio', d: 'Está en la cabina de la lanzadera.', p: () => `${inv.part}/3 piezas`, tg: () => RADIO, ok: () => flags.radio },
+  { id: 'partN', t: 'Entra a la Mina Helada', d: 'Rompe la pared de hielo con el pico de hierro y recupera la última pieza. Pica también cristal azul.', tg: () => { const cv = caves.montanas; return P.cave !== cv ? cv.ent : cv.wall.on ? cv.wall.pts[1] : PARTS.montanas; }, ok: () => flags.part_montanas },
+  { id: 'radio', t: 'Repara la radio', d: 'Está en la cabina de la lanzadera. Necesita las 3 piezas y 1 cristal azul para la energía.', p: () => `${inv.part}/3 piezas · ${Math.min(inv.crystal, 1)}/1 cristal`, tg: () => P.cave ? P.cave.exitP : RADIO, ok: () => flags.radio },
+  { id: 'emp', t: 'Fabrica un pulso EMP', d: 'Un arma contra el ejército robot: 1 cristal, 2 cobre y 2 chatarra (C). Se usa con G.', p: () => `${Math.min(inv.crystal, 1)}/1 cristal · ${Math.min(inv.copper, 2)}/2 cobre · ${Math.min(inv.scrap, 2)}/2 chatarra`, ok: () => flags.empMade },
   { id: 'beacon', t: 'Enciende la baliza en la colina', d: 'Necesitas 10 madera y 6 piedra.', p: () => `${Math.min(inv.wood, 10)}/10 madera · ${Math.min(inv.stone, 6)}/6 piedra`, tg: () => BEACON, ok: () => flags.beacon },
-  { id: 'rescue', t: 'Resiste hasta el rescate', d: 'Defiende la baliza. El helicóptero está en camino.', p: () => `${Math.ceil(Math.max(rescueT, 0))} s`, tg: () => BEACON, ok: () => rescueT <= 0 && flags.rescueStarted }
+  { id: 'rescue', t: 'Resiste hasta el rescate', d: 'Defiende la baliza con los guerreros de la Marea. Usa el EMP (G) si te rodean.', p: () => `${Math.ceil(Math.max(rescueT, 0))} s`, tg: () => BEACON, ok: () => rescueT <= 0 && flags.rescueStarted }
 ];
 const MIDX = {}; MQ.forEach((q, i) => MIDX[q.id] = i);
 const at = id => mi === MIDX[id], reached = id => mi >= MIDX[id];
 const genP = k => GEN[k].dead ? 'Destruido' : `Generador ${Math.max(0, Math.ceil(GEN[k].hp))}/${GEN[k].max}`;
 const MSTART = {
-  gather: () => toast('Pista: también puedes juntar hongos para el ungüento'),
+  gather: () => toast('Pista: la fibra sale del pasto alto amarillo'),
   fire: () => toast('Nueva receta: Fogata (C)'),
   spear: () => { nightFall = true; toast('Cae la noche… se oyen motores entre los árboles', true); sfx.growl(); },
   night: () => { killBase = stats.kills; },
   tomas: () => { tomas.visible = true; say([['Lucía', '¡Lo lograste! Pero Tomás no ha vuelto. Lo vi correr hacia el norte siguiendo un pitido raro.'], ['Lucía', 'Ten cuidado. Mira el mapa (M) si te pierdes.']]); },
+  pick: () => say([['Tomás', 'Para reparar la radio también vamos a necesitar metal. Hay una cueva al noroeste del campamento con vetas de hierro.'], ['Tomás', 'Trenza cuerda con fibra y fabrica un pico de piedra (C). Las vetas se pican con clic.']]),
+  mine: () => toast('La Cueva del Bosque está marcada en el mapa (M)'),
+  ingot: () => say([['Tomás', '¡Buen material! Y saliste vivo del derrumbe…'], ['Tomás', 'Funde el hierro junto a la fogata: cada lingote usa 2 hierro y 1 carbón. Con eso haremos herramientas de verdad.']]),
+  nico: () => { prints.visible = true; nico.visible = true; placeNPC(nico, VILLAGE.x + 3, VILLAGE.z - 6); sitNPC(nico, 'sit'); cineFence(); },
+  trial: () => { for (let i = 0; i < 3; i++) { const w = tribals[i]; w.st = 'hostile'; w.hp = w.max; } toast('¡Pelea! Los guerreros se rinden al caer', true); },
+  chief: () => { yara.userData.ex.visible = true; setTimeout(() => tribals.forEach(w => { if (w.st === 'yield') { sitNPC(w.g, null); w.st = 'home'; } }), 3000); toast('Los guerreros te respetan. Habla con Yara.'); },
+  raid: () => cineRaid(),
+  shelter: () => { tribals.forEach(w => w.st = 'home'); say([['Yara', 'Pelaste por nosotros. Desde hoy eres de la Marea. Toma este amuleto: te curará las heridas más rápido.'], ['Nico', '¡Vamos! Lucía debe estar desesperada. ¡Te sigo hasta el campamento!'], ['Yara', 'Esperen… ¿sienten el viento? El cielo cambia de color.']], null, () => { give('amulet', 1); sitNPC(nico, null); placeNPC(nico, C.x - 2, C.z + 11); cineStorm(); }); },
+  storm: () => { stormT = 70; flags.stormStarted = true; toast('Resiste la tormenta: los robots atacan en la oscuridad', true); },
+  partE: () => { storm.on = false; storm.next = rand(300, 420); toast('La tormenta pasó. El sol vuelve a salir.'); setTimeout(() => toast('Yara: los robots guardan la pieza en las ruinas del este'), 2500); },
   coat: () => toast('Nueva receta: Abrigo de piel (3 cueros)'),
+  ironpick: () => say([['Kai (radio)', 'Vi a los robots meter la última pieza en la Mina Helada, en los Picos del norte. Detrás de una pared de hielo.'], ['Tomás', 'Un pico de piedra no la va a romper. Funde 2 lingotes y fabrica un pico de hierro.']]),
+  partN: () => toast('La Mina Helada está en los Picos (mira el mapa)'),
   beacon: () => { ring.visible = true; },
-  rescue: () => { rescueT = 75; flags.rescueStarted = true; sfx.radio(); say([['Radio', 'Halcón‑2: ¡Vemos la baliza! Llegamos en 75 segundos. ¡Aguanten!'], ['Tomás', '¡Vienen por todos lados! ¡Defiendan la colina!']]); }
+  rescue: () => cineRescue()
 };
 function checkMain() {
   if (mi >= MQ.length || dlg) return;
-  if (MQ[mi].ok()) { toast('Completado: ' + MQ[mi].t); sfx.done(); mi++; const q = MQ[mi]; if (q && MSTART[q.id]) MSTART[q.id](); if (mi >= MQ.length) startEnding(); unlockSides(); hudDirty = true; }
+  if (MQ[mi].ok()) { toast('Completado: ' + MQ[mi].t); if (MQ[mi].id === 'storm') endStorm(); sfx.done(); mi++; const q = MQ[mi]; if (q && MSTART[q.id]) MSTART[q.id](); if (mi >= MQ.length) startEnding(); unlockSides(); hudDirty = true; }
 }
 
 // ---------- Misiones opcionales ----------
@@ -810,7 +1179,16 @@ const SQ = [
     desc: q => q.st === 'avail' ? 'Una científica espera junto a la valla oeste. Habla con ella.' : q.st === 'ret' ? 'Vuelve con Elena.' : !GEN.pantano.dead ? 'Destruye el generador oeste para abrir la Ciénaga Gris.' : 'Recoge las muestras del laboratorio hundido.',
     tg: q => q.st === 'ret' || q.st === 'avail' ? elena.position : !GEN.pantano.dead ? GEN.pantano.pos : labCrate.position },
   { id: 'sentinel', n: 'El Centinela', st: 'hidden', unlock: () => unlocked.montanas, reward: 'Armadura de chatarra',
-    desc: () => 'Un robot gigante patrulla las laderas. Es peligroso: ve preparado.', tg: () => boss && !boss.dead ? boss.g.position : SENT }
+    desc: () => 'Un robot gigante patrulla las laderas. Es peligroso: ve preparado.', tg: () => boss && !boss.dead ? boss.g.position : SENT },
+  { id: 'alpha', n: 'El lobo alfa', npc: tukan, st: 'hidden', unlock: () => reached('shelter'), reward: 'Colmillo del alfa y 4 cueros',
+    desc: q => q.st === 'avail' ? 'Tukan, un cazador de la aldea, quiere hablar contigo.' : q.st === 'ret' ? 'Vuelve con Tukan a la aldea.' : 'Un lobo enorme ataca a los cazadores en el bosque, al oeste del campamento. Derríbalo.',
+    tg: q => q.st === 'active' ? (alphaWolf && !alphaWolf.dead ? alphaWolf.g.position : ALPHA) : tukan.position },
+  { id: 'scout', n: 'El explorador perdido', npc: yara, st: 'hidden', unlock: () => unlocked.desierto && reached('partE'), reward: 'Arco y 12 flechas',
+    desc: q => q.st === 'avail' ? 'Yara te necesita en la aldea.' : q.st === 'ret' ? 'Taro está a salvo. Vuelve con Yara.' : 'Busca a Taro en las dunas del oeste. Está herido: lleva una venda (3 fibras).',
+    tg: q => q.st === 'active' ? taro.position : yara.position },
+  { id: 'miner', n: 'El minero del desierto', npc: bruno, st: 'hidden', unlock: () => unlocked.desierto, reward: 'Casco de minero',
+    desc: q => q.st === 'avail' ? 'Alguien acampa junto a la Mina del Desierto.' : `Lleva a Bruno 5 cobre y 2 oro (${Math.min(inv.copper, 5)}/5 · ${Math.min(inv.gold, 2)}/2). Están en las cuevas.`,
+    tg: q => q.st === 'active' && !(inv.copper >= 5 && inv.gold >= 2) ? (P.cave ? oreTg(P.cave, ['copper', 'gold']) || P.cave.exitP : caves.desierto.ent) : bruno.position }
 ];
 const sq = id => SQ.find(q => q.id === id);
 let track = 'main', boss = null, capsFall = -1;
@@ -832,12 +1210,45 @@ const accept = (q, n) => ({ yes: () => { q.st = 'active'; track = q.id; toast('M
 function talk(n) {
   if (n === lucia) {
     if (at('talk')) return say([['Lucía', '¡Despertaste! Pensé que no lo lograrías… La Esperanza‑7 quedó destrozada.'], ['Lucía', 'Estamos en una isla enorme, lejos de la costa. Tomás se fue a buscar ayuda hace un rato.'], ['Lucía', 'El kit de supervivencia salió volando con el impacto. Debería estar al oeste, entre los árboles. Lo marqué en tu mapa.'], ['Lucía', 'Y esa nave de las máquinas en el cielo… nos vigila. Tenemos que prepararnos antes de que anochezca.']], null, () => { flags.talk0 = true; });
-    const tips = { kit: 'La caja naranja del kit está al oeste de la nave.', wood: 'Necesitamos madera. Mantén el clic con el hacha frente a un árbol.', gather: 'Las piedras están por el suelo y las bayas en los arbustos con frutos rojos.', fire: 'Con 5 de madera y 3 de piedra podemos hacer una fogata. Pulsa C.', spear: 'Esos robots evitan el fuego: les recalienta los circuitos. Fabrica una lanza.', night: 'Quédate cerca de la fogata si te hieren. El fuego te cura.', genE: 'Los generadores tienen mucha vida. Lleva la lanza y comida.', partS: 'En el desierto el hambre sube rápido. Llévate carne asada.', coat: 'Los jabalíes dan cuero. Necesitas tres para el abrigo.', partN: 'Arriba hace un frío mortal. No te quites el abrigo.', radio: '¡Trae las piezas a la cabina de la nave!', beacon: 'La colina está al noreste del bosque. Lleva mucha madera.', rescue: '¡Resiste! ¡Ya casi llegan!' };
+    const tips = { pick: 'Necesitamos cuerda: junta fibra del pasto alto y trénzala (C).', mine: 'La cueva está al noroeste. Adentro está oscuro: enciende la linterna con L.', ingot: 'Pon el hierro junto a la fogata. Cada lingote: 2 hierro y 1 carbón.', nico: '¡Por favor, encuentra a Nico! Sigue las huellas al este, pasando la valla rota.', trial: '¿Guerreros? Ten cuidado… no queremos lastimar a nadie.', chief: 'Si son de la isla, quizá sepan cómo vencer a las máquinas.', raid: '¡Ayúdalos! Si caen ellos, caemos todos.', shelter: '¡Un refugio! 8 madera y 3 cuerda. ¡Rápido!', storm: 'No salgas de abajo del techo hasta que pase.', ambush: '¡Pelea!', ironpick: 'Para el pico de hierro: 2 lingotes, 2 madera y 1 cuerda.', partN: 'En la Mina Helada hace frío. No te quites el abrigo.', emp: 'Un EMP necesita cristal, cobre de las cuevas y chatarra de robot.', kit: 'La caja naranja del kit está al oeste de la nave.', wood: 'Necesitamos madera. Mantén el clic con el hacha frente a un árbol.', gather: 'Las piedras están por el suelo y las bayas en los arbustos con frutos rojos.', fire: 'Con 5 de madera y 3 de piedra podemos hacer una fogata. Pulsa C.', spear: 'Esos robots evitan el fuego: les recalienta los circuitos. Fabrica una lanza.', night: 'Quédate cerca de la fogata si te hieren. El fuego te cura.', genE: 'Los generadores tienen mucha vida. Lleva la lanza y comida.', partS: 'En el desierto el hambre sube rápido. Llévate carne asada.', coat: 'Los jabalíes dan cuero. Necesitas tres para el abrigo.', partN: 'Arriba hace un frío mortal. No te quites el abrigo.', radio: '¡Trae las piezas a la cabina de la nave!', beacon: 'La colina está al noreste del bosque. Lleva mucha madera.', rescue: '¡Resiste! ¡Ya casi llegan!' };
     return say([['Lucía', tips[MQ[mi] && MQ[mi].id] || 'Aquí estaré, cuidando el campamento.']]);
   }
   if (n === tomas) {
     if (at('tomas')) return say([['Tomás', '¡Gracias a Dios! Esos robots me persiguieron hasta acá… Escucha: ese pitido era la radio de emergencia.'], ['Tomás', 'Se rompió y los robots se llevaron tres piezas. Cada una está en una zona distinta de la isla: la selva, el desierto y las montañas.'], ['Tomás', 'Pero las máquinas cerraron esas zonas con vallas de energía roja. Cada valla tiene un generador del lado del bosque.'], ['Tomás', 'Rompe los generadores y el mapa se irá abriendo. Empieza por el del este. Te espero en el campamento.']], null, () => { flags.talkT = true; placeNPC(tomas, C.x + 5, C.z + 8); });
     return say([['Tomás', reached('beacon') ? 'La baliza va en lo alto de la colina del bosque.' : 'Cada generador que rompas abre una zona nueva. Revisa el mapa con M.']]);
+  }
+  if (n === yara) {
+    if (at('chief')) return say([['Yara', 'Te pusimos a prueba porque las máquinas llegaron la misma noche que tu nave de fuego.'], ['Yara', 'Pensamos que tú las trajiste. Pero peleas con honor: tú también huyes de ellas.'], ['Yara', 'El niño está a salvo. Comió pescado y durmió en mi choza.'], ['Yara', 'Somos los Hijos de la Marea. Vivimos en esta isla desde antes que nuestros abuelos… y ahora las máquinas nos cazan.']], null, () => { flags.talkY = true; yara.userData.ex.visible = false; });
+    const q = sq('scout');
+    if (q.st === 'avail') return say([['Yara', 'Taro, nuestro mejor rastreador, fue a cazar a las dunas del oeste y no volvió.'], ['Yara', 'Si lo traes de vuelta, te daré el arco de mi padre.']], { yes: () => { q.st = 'active'; track = q.id; toast('Misión aceptada: ' + q.n); yara.userData.ex.visible = false; taro.visible = true; sitNPC(taro, 'sit'); hudDirty = true; } });
+    if (q.st === 'ret') return say([['Yara', 'Taro volvió con vida gracias a ti. Toma el arco de mi padre, y flechas.']], null, () => { give('bow', 1); give('arrow', 12); sideDone('scout'); });
+    return say([['Yara', reached('rescue') ? 'Los Hijos de la Marea defenderán la colina contigo.' : reached('partE') ? 'Las máquinas temen al fuego y a los golpes fuertes. Y tú ya sabes pegar fuerte.' : 'Ve en paz, amigo de la Marea.']]);
+  }
+  if (n === nico) {
+    if (!reached('shelter')) return say([['Nico', '¡Viniste! No me lastimaron… me dieron pescado. Creen que nosotros trajimos a los robots.'], ['Nico', 'Hablá con la señora de pelo blanco. Es la jefa.']]);
+    return say([['Nico', reached('beacon') ? '¡Nos vamos a casa! ¿Verdad que sí?' : 'Gracias por buscarme. Yara me enseñó que las flechas se hacen con madera, piedra y una pluma.']]);
+  }
+  if (n === tukan) {
+    const q = sq('alpha');
+    if (q.st === 'avail') return say([['Tukan', 'Extranjero. Un lobo enorme, el alfa, mató a dos de nuestros perros y ataca a los cazadores en el bosque.'], ['Tukan', 'Vive al oeste de tu campamento. Tráeme su derrota y te daré su colmillo.']], { yes: () => { accept(q, n).yes(); if (!alphaWolf || alphaWolf.dead) { alphaWolf = makeAnimal('wolf', ALPHA.x, ALPHA.z); Object.assign(alphaWolf, { hp: 120, dmg: 13, agg: 24, night: false, n: 'Lobo alfa', alpha: true, run: 8.6, rr: 1.1, h: 1.1 }); alphaWolf.g.scale.setScalar(1.6); const t = label('Lobo alfa', '#ffb347', 2.6); t.position.y = 1.6; alphaWolf.g.add(t); } } });
+    if (q.st === 'ret') return say([['Tukan', 'El alfa cayó… Toma su colmillo: tus golpes tendrán su fuerza. Y estos cueros.']], null, () => { give('fang', 1); give('hide', 4); sideDone('alpha'); });
+    if (q.st === 'active') return say([['Tukan', 'El alfa caza al oeste del bosque. Es grande y rápido: lleva lanza o arco.']]);
+    return say([['Tukan', 'Los ciervos y los osos también dan cuero. El oso es peligroso: no lo enfrentes sin armadura.']]);
+  }
+  if (n === taro) {
+    const q = sq('scout');
+    if (q.st === 'active' && !flags.taroHelped) {
+      if (inv.bandage > 0) return say([['Taro', '…¿Quién eres? ¿Te manda Yara? Un escorpión me picó y no puedo caminar.'], ['Taro', 'Una venda… gracias, extranjero. Ya puedo volver a la aldea.']], null, () => { inv.bandage--; flags.taroHelped = true; q.st = 'ret'; sitNPC(taro, null); placeNPC(taro, VILLAGE.x - 6, VILLAGE.z + 5); toast('Taro vuelve a la aldea. Habla con Yara.'); hudDirty = true; });
+      return say([['Taro', 'Estoy herido… necesito una venda. Se hacen con 3 fibras (C).']]);
+    }
+    return say([['Taro', 'Te debo la vida. Las dunas esconden cosas peores que escorpiones.']]);
+  }
+  if (n === bruno) {
+    const q = sq('miner');
+    if (q.st === 'avail') return say([['Bruno', '¡Hola! Bruno, minero. Vine a buscar oro y me encontré con robots. Qué suerte la mía.'], ['Bruno', 'Si me traes 5 de cobre y 2 de oro, te armo un casco de minero con luz. Se enciende solo en la oscuridad.']], accept(q, n));
+    if (q.st === 'active' && inv.copper >= 5 && inv.gold >= 2) return say([['Bruno', '¡Eso es oro del bueno! Toma tu casco. Equípalo como accesorio (I).']], null, () => { inv.copper -= 5; inv.gold -= 2; give('helmet', 1); sideDone('miner'); });
+    if (q.st === 'active') return say([['Bruno', `Llevas ${inv.copper}/5 cobre y ${inv.gold}/2 oro. El oro brilla amarillo en las paredes de las minas.`]]);
+    return say([['Bruno', 'En la Mina Helada dicen que hay cristal azul. Necesitarás un pico de hierro.']]);
   }
   if (n === ramon) {
     const q = sq('cabin');
@@ -877,6 +1288,139 @@ function talk(n) {
   }
 }
 
+// ---------- Guerreros de la Marea ----------
+function hitTribal(w, d) {
+  if (w.st !== 'hostile') return; w.hp -= d; sfx.hit(); _a.copy(w.g.position).setY(w.g.position.y + 1.2); burst(_a, 0xd8c8a0, 6, 2, .07);
+  const k = w.g.position.clone().sub(P.pos).setY(0).normalize().multiplyScalar(.8); w.g.position.add(k); w.cd = Math.max(w.cd, .5);
+  if (w.hp <= 0) { w.st = 'yield'; sitNPC(w.g, 'yield'); stats.yield++; toast(`${w.g.userData.name} se rinde`); tone(330, .3, 'triangle', .1, 220); hudDirty = true; }
+}
+function updTribe(dt, t) {
+  if (state === 'play' && at('nico') && !flags.villageSeen && !dlg && P.pos.distanceTo(VILLAGE) < 30) cineVillage();
+  for (const w of tribals) {
+    const g = w.g, u = g.userData; w.cd -= dt; w.atk = Math.max(0, w.atk - dt);
+    const pd = g.position.distanceTo(P.pos); u.body.visible = pd < 90; if (pd > 90 && w.st === 'idle') continue;
+    if (w.st === 'yield') { animNPC(g, t, dt); continue; }
+    let tgt = null, reach = 1.7; w.foe = null;
+    if (w.st === 'hostile') tgt = pd < 45 ? P.pos : null;
+    else if (w.st === 'ally') { let bd = 50; for (const a of aliens) if (!a.dead && !a.flee && !a.rise) { const d = a.g.position.distanceTo(g.position); if (d < bd) { bd = d; w.foe = a; } } tgt = w.foe ? w.foe.g.position : w.home; if (w.foe) reach = 1.3 + .6 * w.foe.sc; }
+    else if (w.st === 'home') tgt = w.home;
+    let moving = false;
+    if (tgt) {
+      const dx = tgt.x - g.position.x, dz = tgt.z - g.position.z, d = Math.hypot(dx, dz) || 1, close = w.foe || w.st === 'hostile' ? reach : .6;
+      if (d > close) { const sp = w.st === 'hostile' ? 3.7 : 5; g.position.x += dx / d * sp * dt; g.position.z += dz / d * sp * dt; moving = true; }
+      else if (w.st === 'home') w.st = 'idle';
+      g.rotation.y = Math.atan2(dx, dz);
+      if (d <= reach + .3 && w.cd <= 0 && (w.st === 'hostile' || w.foe)) { w.cd = 1.3; w.atk = .35; if (w.st === 'hostile') { if (state === 'play' && !dlg) hurt(7); } else { hitAlien(w.foe, 16, g.position); } }
+    }
+    g.position.y = H(g.position.x, g.position.z);
+    if (moving) walkNPC(g, t + u.ph, 1);
+    else if (w.st === 'idle') { if (pd < 8) g.rotation.y = Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z); u.legs.forEach(l => l.rotation.x = 0); animNPC(g, t, dt); }
+    else u.legs.forEach(l => l.rotation.x *= .8);
+    if (w.atk > 0) u.arms[1].rotation.x = -2.4 * Math.sin(w.atk / .35 * Math.PI);
+  }
+}
+
+// ---------- Tormenta ----------
+const storm = { on: false, t: 0, k: 0, next: 400, light: 0, snd: 0 };
+function startStorm(dur) {
+  storm.on = true; storm.t = dur;
+  if (fire.visible) { fire.visible = false; fireCol.on = false; setTimeout(() => toast('La lluvia apagó la fogata. Vuelve a encenderla (C)'), 1400); }
+  toast('¡Tormenta! Busca refugio o fuego', true);
+}
+function endStorm() { storm.on = false; storm.next = rand(300, 420); }
+function updStorm(dt) {
+  storm.k = lerp(storm.k, storm.on ? 1 : 0, Math.min(1, dt * (state === 'cine' ? .9 : .35)));
+  if (storm.on) { if (!at('shelter') && !at('storm')) { storm.t -= dt; if (storm.t <= 0) { endStorm(); toast('La tormenta pasó'); } } }
+  else if (reached('partE') && state === 'play' && !P.cave) { storm.next -= dt; if (storm.next <= 0) startStorm(rand(50, 80)); }
+  if (storm.k > .5 && !P.cave && Math.random() < dt * .22) { storm.light = 1; const dl = rand(200, 1100); setTimeout(() => noise(1.8, .45, 180), dl); }
+  storm.light = Math.max(0, storm.light - dt * 3.5);
+  storm.snd -= dt; if (storm.k > .4 && !P.cave && storm.snd < 0) { storm.snd = 1.2; noise(1.4, .035 * storm.k, 4200); }
+}
+
+// ---------- Cinemáticas durante el juego ----------
+let cineQ = null, lastDrum = -1;
+const _cl = new V3(), CV = (x, y, z) => new V3(x, y, z);
+function playCine(shots, done) {
+  cineQ = { shots, i: -1, t: 0, done }; state = 'cine'; mouseDown = false; for (const k in keys) keys[k] = false;
+  if (dlg) { dlg = null; $('dlg').classList.remove('on'); }
+  $('cine').classList.add('on'); $('hud').classList.remove('on'); held.visible = false; nextShot();
+}
+function nextShot() {
+  const q = cineQ; q.i++; q.t = 0; const sh = q.shots[q.i]; if (!sh) { endCine(); return; }
+  $('subs').textContent = sh.sub || ''; if (sh.on && !sh.ran) { sh.ran = true; sh.on(); }
+  for (const k of ['from', 'to', 'lookA', 'lookB']) if (typeof sh[k] === 'function') sh[k] = sh[k]();
+  if (!sh.to) sh.to = sh.from; if (!sh.lookB) sh.lookB = sh.lookA;
+}
+function updCine(dt) {
+  const q = cineQ; if (!q) return; const sh = q.shots[q.i]; q.t += dt; const k = smooth(0, 1, Math.min(1, q.t / sh.d));
+  camera.position.lerpVectors(sh.from, sh.to, k); camera.lookAt(sh.follow ? sh.follow() : _cl.lerpVectors(sh.lookA, sh.lookB, k));
+  if (sh.tick) sh.tick(q.t, dt);
+  if (q.t >= sh.d) nextShot();
+}
+function endCine(skip) {
+  const q = cineQ; if (!q) return; cineQ = null;
+  if (skip) for (const sh of q.shots) if (sh.on && !sh.ran) { sh.ran = true; sh.on(); }
+  $('cine').classList.remove('on'); $('subs').textContent = ''; $('hud').classList.add('on'); held.visible = true;
+  state = 'play'; hudDirty = true; if (q.done) q.done();
+  if (state === 'play' && !locked && !noLock) pauseGame();
+}
+const drum = tt => { const b = tt * 2.4 | 0; if (b !== lastDrum) { lastDrum = b; tone(b % 4 === 0 ? 70 : 95, .3, 'sine', .35, 45); } };
+const behind = (d, up) => CV(P.pos.x + Math.sin(P.yaw) * d, P.pos.y + up, P.pos.z + Math.cos(P.yaw) * d);
+const ahead = (d, up) => CV(P.pos.x - Math.sin(P.yaw) * d, P.pos.y + up, P.pos.z - Math.cos(P.yaw) * d);
+function cineFence() {
+  const g = GEN.selva.pos, v = VILLAGE;
+  playCine([
+    { d: 3.5, from: CV(g.x - 12, g.y + 4, g.z - 10), to: CV(g.x - 8, g.y + 7, g.z + 9), lookA: CV(g.x, g.y + 3, g.z), lookB: CV(g.x + 8, g.y + 3, g.z), sub: 'La valla del este se apaga. La selva queda abierta.' },
+    { d: 5, from: CV(g.x + 4, g.y + 16, g.z), to: CV(lerp(g.x, v.x, .65), v.y + 22, lerp(g.z, v.z, .65) - 8), lookA: CV(v.x, v.y, v.z), lookB: CV(v.x, v.y + 2, v.z), sub: 'Entre los árboles sube humo… y suena un tambor.', tick: drum },
+    { d: 4, from: CV(v.x - 20, v.y + 11, v.z - 17), to: CV(v.x - 12, v.y + 7, v.z - 11), lookA: CV(v.x, v.y + 2, v.z), sub: 'No estamos solos en esta isla.', tick: drum }
+  ], () => say([['Walkie de Lucía', '¿Me oyes? ¡Nico no está! Mi hermanito salió detrás de ti y no volvió.'], ['Walkie de Lucía', 'Tomás vio huellas que van hacia el este, a la selva. ¡Por favor, encuéntralo!']]));
+}
+function cineVillage() {
+  const v = VILLAGE, p = P.pos.clone();
+  playCine([
+    { d: 3.5, from: CV(v.x + 5, v.y + 13, v.z + 22), to: CV(v.x - 4, v.y + 8, v.z + 13), lookA: CV(v.x, v.y + 1, v.z), sub: 'Una aldea escondida en la selva.', tick: drum },
+    { d: 3.5, on: () => { for (let i = 0; i < 3; i++) { const w = tribals[i], a = P.yaw + Math.PI + (i - 1) * .9, x = p.x - Math.sin(a) * 3.6, z = p.z - Math.cos(a) * 3.6; w.g.position.set(x, H(x, z), z); w.g.rotation.y = Math.atan2(p.x - x, p.z - z); w.st = 'idle'; } }, from: () => behind(5, 3), to: () => behind(4, 2.4), lookA: () => ahead(2, 1), sub: '¡Guerreros! Te rodean en un instante.' },
+    { d: 4, on: () => { yara.rotation.y = Math.atan2(p.x - yara.position.x, p.z - yara.position.z); }, from: () => { const d = p.clone().sub(yara.position).setY(0).normalize(); return CV(yara.position.x + d.x * 2.4, yara.position.y + 1.7, yara.position.z + d.z * 2.4); }, lookA: () => yara.position.clone().setY(yara.position.y + 1.6), sub: 'Yara: —¡Alto, extranjero! Las máquinas llegaron con tu nave de fuego.' },
+    { d: 4, from: () => CV(nico.position.x + 2.5, nico.position.y + 1.4, nico.position.z + 2.5), lookA: () => nico.position.clone().setY(nico.position.y + .6), sub: 'Yara: —Tenemos al niño. Si quieres que te escuchemos, vence a nuestros tres mejores guerreros.' }
+  ], () => { flags.villageSeen = true; say([['Yara', 'Es una prueba de honor. Cuando un guerrero cae, se rinde: nadie muere hoy.'], ['Yara', 'Si ganas, hablaremos. Si pierdes… volverás al mar por donde viniste.']]); });
+}
+function spawnRaid() { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; spawnAlien(VILLAGE.x + Math.cos(a) * 26, VILLAGE.z + Math.sin(a) * 26, 0, 4, { stay: true, raid: true }); } stats.raidK = 0; }
+function cineRaid() {
+  const v = VILLAGE;
+  playCine([
+    { d: 3.5, on: spawnRaid, from: CV(v.x + 3, v.y + 3, v.z + 3), to: CV(v.x + 2, v.y + 4, v.z + 2), follow: () => { const a = aliens.find(a => a.raid && !a.dead); return a ? _cl.copy(a.g.position).setY(a.g.position.y + 1.5) : _cl.set(v.x + 20, v.y, v.z); }, sub: '¡Las máquinas atacan la aldea!', tick: drum },
+    { d: 3.5, from: () => { const d = P.pos.clone().sub(yara.position).setY(0).normalize(); return CV(yara.position.x + d.x * 2.6, yara.position.y + 1.8, yara.position.z + d.z * 2.6); }, lookA: () => yara.position.clone().setY(yara.position.y + 1.6), sub: 'Yara: —¡Hijos de la Marea, a las armas! Extranjero, pelea a nuestro lado.', on: () => tribals.forEach(w => { if (w.st === 'yield') sitNPC(w.g, null); w.st = 'ally'; }) }
+  ]);
+}
+function cineStorm() {
+  playCine([
+    { d: 4.5, on: () => { storm.on = true; storm.t = 999; }, from: () => behind(1, 1.7), to: () => behind(3, 2.5), lookA: () => ahead(10, 3), lookB: () => ahead(12, 30), sub: 'El cielo se puso negro en minutos.' },
+    { d: 4, on: () => { storm.light = 1; noise(2.2, .6, 160); }, from: () => behind(4, 3), to: () => behind(6, 4), lookA: () => ahead(6, 1.5), sub: 'Yara: —La gran tormenta. Apagará todos los fuegos. Busca refugio o te llevará.' }
+  ], () => { startStorm(999); say([['Yara', 'Construye un refugio con madera y cuerda, y quédate bajo él hasta que pase. ¡Corre!']]); });
+}
+function cineAmbush() {
+  const d0 = DRONE;
+  playCine([
+    { d: 3, from: () => behind(4, 2.5), to: () => behind(6, 5), lookA: () => ahead(3, .5), sub: 'La arena empieza a temblar…', on: () => { shake = .5; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; spawnAlien(P.pos.x + Math.cos(a) * 9, P.pos.z + Math.sin(a) * 9, 0, 3, { stay: true, amb: true, rise: 2 }); } stats.ambK = 0; sfx.boom(); } },
+    { d: 3.5, from: CV(d0.x + 16, d0.y + 7, d0.z + 12), to: CV(d0.x + 11, d0.y + 5, d0.z + 15), follow: () => _cl.copy(P.pos).setY(P.pos.y + 1), sub: '¡Era una trampa! Robots salen de las dunas.' }
+  ]);
+}
+function cineRescue() {
+  const b = BEACON;
+  playCine([
+    { d: 3.5, from: CV(b.x + 22, b.y + 9, b.z + 20), to: CV(b.x + 16, b.y + 7, b.z + 14), lookA: CV(b.x, b.y + 4, b.z), sub: 'Halcón‑2: ¡Vemos la baliza! Llegamos en 75 segundos. ¡Aguanten!', on: () => { rescueT = 75; flags.rescueStarted = true; sfx.radio(); } },
+    { d: 4.5, on: () => tribals.forEach((w, i) => { const a = i / tribals.length * 6.283, x = b.x + Math.cos(a) * 20, z = b.z + Math.sin(a) * 20; if (w.st === 'yield') sitNPC(w.g, null); w.g.visible = true; w.g.position.set(x, H(x, z), z); w.home.set(b.x + Math.cos(a) * 5, 0, b.z + Math.sin(a) * 5); w.st = 'ally'; }), from: CV(b.x - 14, b.y + 3, b.z + 16), to: CV(b.x - 10, b.y + 3.5, b.z + 12), lookA: CV(b.x, b.y + 1, b.z), sub: 'Yara: —¡Los Hijos de la Marea pelean contigo, amigo!', tick: drum }
+  ], () => say([['Tomás', '¡Vienen por todos lados! ¡Defiendan la colina!'], ['Lucía', '¡Si te rodean, usa el pulso EMP (G)!']]));
+}
+function cineEnding() {
+  const h = heli.position.clone(), b = BEACON;
+  playCine([
+    { d: 4, from: CV(h.x + 12, h.y + 3, h.z + 10), to: CV(h.x + 8, h.y + 2, h.z + 7), lookA: h, sub: 'Lucía, Tomás, Nico y tú suben al helicóptero.' },
+    { d: 5.5, from: CV(b.x - 10, b.y + 2.5, b.z + 12), to: CV(b.x - 13, b.y + 3, b.z + 15), follow: () => heli.position, tick: (t, dt) => { heli.position.y += dt * (3 + t); heli.position.x += dt * t * 3; }, sub: 'Abajo, los Hijos de la Marea levantan sus lanzas para despedirlos.' },
+    { d: 5, from: CV(b.x, b.y + 6, b.z), to: CV(b.x, b.y + 7, b.z + 2), follow: () => mother.position, sub: 'Pero la nave nodriza sigue en el cielo. Esto recién empieza…' }
+  ], win);
+}
+
 // ---------- Día, clima y zonas ----------
 let hour = 7.5, nightFall = false, fogMul = 1, zoneTip = 0;
 const cDay = new THREE.Color(0x9cc3d5), cDusk = new THREE.Color(0xd9865a), cNight = new THREE.Color(0x0a1022), cSky = new THREE.Color();
@@ -896,12 +1440,16 @@ function updDay(dt) {
   hemi.intensity = .22 + .45 * day; sun.position.set(P.pos.x + Math.cos(ang) * 80, Math.max(el, .25) * 100, P.pos.z - 40); sun.target.position.copy(P.pos);
   stars.material.opacity = clamp(1 - day * 2, 0, 1) * (fogMul > .6 ? 1 : .3); stars.position.copy(camera.position);
   sea.material.color.setRGB(lerp(.05, .16, day), lerp(.16, .5, day), lerp(.25, .58, day));
+  const sk = storm.k;
+  if (sk > .01) { cSky.lerp(_tint.set(0x2a3036), .75 * sk); if (storm.light) cSky.offsetHSL(0, 0, storm.light * .35); scene.background.copy(cSky); scene.fog.color.copy(cSky); scene.fog.far *= 1 - .55 * sk; scene.fog.near *= 1 - .7 * sk; sun.intensity *= 1 - .65 * sk; hemi.intensity = hemi.intensity * (1 - .35 * sk) + storm.light * 1.4; stars.material.opacity *= 1 - sk; }
+  if (P.cave && state !== 'menu') { scene.background.setRGB(.01, .01, .012); scene.fog.color.copy(scene.background); scene.fog.near = 4; scene.fog.far = 42; sun.intensity = 0; hemi.intensity = .2; stars.material.opacity = 0; caveLight.intensity = 1.25; }
+  else caveLight.intensity = 0;
 }
 function updWeather(dt) {
-  const z = P.zone, rain = z === 1, snow = z === 4; weather.visible = (rain || snow) && state !== 'menu';
+  const z = P.zone, snow = z === 4, rain = (z === 1 || storm.k > .3) && !snow; weather.visible = (rain || snow) && state !== 'menu' && state !== 'intro' && !P.cave;
   if (!weather.visible) return;
   weather.material.color.set(snow ? 0xffffff : 0x9fb3c8); weather.material.size = snow ? .16 : .07;
-  const fall = snow ? 2.2 : 26, t = performance.now() / 1000;
+  weather.material.opacity = .55 + storm.k * .35; const fall = snow ? 2.2 + storm.k * 6 : 26 + storm.k * 10, t = performance.now() / 1000;
   for (let i = 0; i < WN; i++) {
     let y = wPos[i * 3 + 1] - fall * dt; if (snow) wPos[i * 3] += Math.sin(t + i) * dt * .5;
     if (y < -3) { y += 28; wPos[i * 3] = rand(-30, 30); wPos[i * 3 + 2] = rand(-30, 30); } wPos[i * 3 + 1] = y;
@@ -909,6 +1457,7 @@ function updWeather(dt) {
   wGeo.attributes.position.needsUpdate = true; weather.position.set(camera.position.x, camera.position.y - 8, camera.position.z);
 }
 function climate(dt) {
+  if (P.cave) { const cv = P.cave, cold = cv.def.ice && !(eq.body === 'coat' || eq.body === 'armor') && !nearFire(); if (cold) P.hp -= dt * .8; const html = `<b>${cv.n}</b><span class="${cold ? 'bad' : ''}">${cold ? 'Hielo: pierdes salud sin abrigo' : eq.acc === 'lamp' || eq.acc === 'helmet' ? 'Oscuro: tu luz te guía' : 'Oscuro: equipa la linterna (L)'}</span>`; if ($('zone').innerHTML !== html) $('zone').innerHTML = html; return; }
   const z = zoneAt(P.pos.x, P.pos.z);
   if (z !== P.zone) { P.zone = z; if (state === 'play' && performance.now() - zoneTip > 1500) { zoneTip = performance.now(); toast(`${ZONES[z].n} · ${ZONES[z].clima}`); } hudDirty = true; }
   let st = '', bad = false;
@@ -917,6 +1466,7 @@ function climate(dt) {
   else if (z === 3) st = eq.acc === 'boots' ? 'Barro: las botas te ayudan' : 'Barro y niebla: caminas lento';
   else if (z === 1) st = 'Lluvia constante';
   else st = 'Templado';
+  if (storm.k > .6) { const wet = !sheltered() && !nearFire(); if (wet) P.hp -= dt * .45; st = wet ? 'Tormenta: busca refugio o fuego' : 'Tormenta: estás a cubierto'; bad = wet; }
   const el = $('zone'); const html = `<b>${ZONES[z].n}</b><span class="${bad ? 'bad' : ''}">${st}</span>`; if (el.innerHTML !== html) el.innerHTML = html;
 }
 
@@ -943,13 +1493,37 @@ const ICON = {
   wood: '<rect x="4" y="10" width="22" height="6" rx="3" fill="#9a6a3c"/><rect x="6" y="18" width="20" height="6" rx="3" fill="#7d532d"/>',
   stone: '<path d="M5 22l4-10 8-4 8 6-2 9z" fill="#9aa0a3"/>',
   hide: '<path d="M6 8c3 2 6-1 9 0s6-2 9 0c-1 4 1 7 0 11s-4 5-9 4-8 1-9-3 1-8 0-12z" fill="#b07a4a"/>',
-  part: '<rect x="6" y="9" width="18" height="13" rx="2" fill="#7fd8ff"/><circle cx="12" cy="15" r="3" fill="#0d1714"/>'
+  part: '<rect x="6" y="9" width="18" height="13" rx="2" fill="#7fd8ff"/><circle cx="12" cy="15" r="3" fill="#0d1714"/>',
+  fiber: '<path d="M8 27C9 17 7 10 5 4M14 27c0-9 1-16 3-23M20 27c1-8 4-13 7-17" stroke="#c8bf5a" stroke-width="2.5" fill="none"/>',
+  rope: '<path d="M6 8c6-4 12 4 18 0M6 15c6-4 12 4 18 0M6 22c6-4 12 4 18 0" stroke="#c9a46a" stroke-width="3" fill="none"/>',
+  feather: '<path d="M7 26C9 14 16 6 25 4c-2 9-8 16-18 22z" fill="#f2f2ec"/><path d="M7 26 22 8" stroke="#9a9a90" stroke-width="1.5"/>',
+  coal: '<path d="M5 21l5-10 9-3 7 7-3 9-11 2z" fill="#25252a"/><path d="M12 13l5 3M16 20l4-2" stroke="#55555c" stroke-width="1.5"/>',
+  iron: '<path d="M5 21l5-10 9-3 7 7-3 9-11 2z" fill="#5a5048"/><circle cx="12" cy="16" r="2.2" fill="#d07a3a"/><circle cx="19" cy="19" r="2.4" fill="#b5663a"/><circle cx="18" cy="12" r="1.6" fill="#d07a3a"/>',
+  copper: '<path d="M5 21l5-10 9-3 7 7-3 9-11 2z" fill="#5a5048"/><circle cx="12" cy="16" r="2.2" fill="#3fbf96"/><circle cx="19" cy="19" r="2.4" fill="#d8823a"/><circle cx="18" cy="12" r="1.6" fill="#3fbf96"/>',
+  gold: '<path d="M5 21l5-10 9-3 7 7-3 9-11 2z" fill="#5a5048"/><circle cx="13" cy="15" r="2.8" fill="#f2c230"/><circle cx="19" cy="19" r="2" fill="#ffd84a"/>',
+  crystal: '<path d="M15 3l5 9-5 16-5-16z" fill="#6fe0ff"/><path d="M8 12l3 4-2 9-4-8z" fill="#a8f0ff"/><path d="M22 12l-3 4 2 9 4-8z" fill="#3fb8e0"/>',
+  ingot: '<path d="M4 19l5-8h13l4 8z" fill="#b8c0c6"/><path d="M4 19h22v5H4z" fill="#7d858c"/>',
+  scrap: '<path d="M5 22l3-10 7 2 3-7 7 5-2 10-9 3z" fill="#7a7f86"/><circle cx="14" cy="17" r="3" fill="#2b2f36"/><path d="M20 9l3 3" stroke="#ff3b30" stroke-width="2"/>',
+  arrow: '<path d="M5 25 23 7" stroke="#9a6a3c" stroke-width="2.5"/><path d="m21 5 6-2-2 6z" fill="#9aa0a3"/><path d="M5 25l-1-5 3 2M5 25l5 1-2-3" stroke="#f2f2ec" stroke-width="2" fill="none"/>',
+  pick: '<path d="M14 9h3v19h-3z" fill="#9a6a3c"/><path d="M3 11c4-6 20-6 24 0l-2 1c-5-3-15-3-20 0z" fill="#8c8c8c"/>',
+  ironpick: '<path d="M14 9h3v19h-3z" fill="#9a6a3c"/><path d="M3 11c4-6 20-6 24 0l-2 1c-5-3-15-3-20 0z" fill="#d0d8de"/>',
+  bow: '<path d="M9 3c10 4 10 20 0 24" stroke="#9a6a3c" stroke-width="3" fill="none"/><path d="M9 3v24" stroke="#e8e0c8" stroke-width="1"/><path d="M9 15h15" stroke="#9a6a3c" stroke-width="2"/><path d="m24 12 4 3-4 3z" fill="#9aa0a3"/>',
+  sword: '<path d="M22 3l4 1-1 4L11 22l-3-3z" fill="#d0d8de"/><path d="M6 17l7 7-2 1-6-6z" fill="#8a6a3c"/><path d="M4 26l4-4 2 2-4 4z" fill="#5a3a22"/>',
+  copperarmor: '<path d="M8 5h14l3 6-3 3v13H8V14l-3-3z" fill="#c9783a"/><path d="M8 13h14M8 19h14" stroke="#8a4a22" stroke-width="2"/>',
+  helmet: '<path d="M5 20c0-8 4-13 10-13s10 5 10 13z" fill="#e0b030"/><rect x="4" y="20" width="22" height="3" fill="#8a6a20"/><circle cx="15" cy="13" r="3" fill="#fff6c0"/>',
+  amulet: '<path d="M6 4c2 8 16 8 18 0" stroke="#c9a46a" stroke-width="2" fill="none"/><circle cx="15" cy="18" r="7" fill="#2a8aa0"/><path d="M15 12c3 3 3 9 0 12-3-3-3-9 0-12z" fill="#f2c230"/>',
+  fang: '<path d="M6 4c2 8 16 8 18 0" stroke="#8a6a3c" stroke-width="2" fill="none"/><path d="M11 12h8l-4 15z" fill="#f2efe6"/>',
+  stew: '<path d="M4 14h22c0 7-5 12-11 12S4 21 4 14z" fill="#6a4a30"/><ellipse cx="15" cy="14" rx="11" ry="3" fill="#b8643a"/><circle cx="11" cy="13" r="2" fill="#d8402c"/>',
+  emp: '<circle cx="15" cy="15" r="9" fill="#2b2f36"/><circle cx="15" cy="15" r="5" fill="#6fe0ff"/><path d="M15 2v4M15 24v4M2 15h4M24 15h4" stroke="#6fe0ff" stroke-width="2"/>',
+  shelter: '<path d="M3 26 15 6l12 20z" fill="#6b8a3a"/><path d="M12 26v-7h6v7z" fill="#3a2818"/>'
 };
 const ico = id => `<svg viewBox="0 0 30 30" aria-hidden="true">${ICON[id] || ''}</svg>`;
 function renderHud() {
   hudDirty = false;
-  $('rW').textContent = inv.wood; $('rS').textContent = inv.stone; $('rB').textContent = inv.berries;
-  $('slots').innerHTML = ['hand', 'axe', 'spear', 'machete'].map((k, i) => (k === 'hand' || inv[k] > 0) ? `<div class="slot panel has${(eq.weapon || 'hand') === k ? ' sel' : ''}"><span class="n">${i + 1}</span>${ico(k)}${WEAP[k].n}</div>` : '').join('');
+  const res = [['wood', '#9a6a3c', 'madera'], ['stone', '#9aa0a3', 'piedra'], ['fiber', '#c8bf5a', 'fibra'], ['berries', '#d8324a', 'bayas']].concat(inv.bow ? [['arrow', '#e8e0c8', 'flechas']] : [], inv.emp ? [['emp', '#6fe0ff', 'EMP (G)']] : []);
+  $('res').innerHTML = res.map(([k, c, n]) => `<div><i style="background:${c}"></i>${inv[k]} ${n}</div>`).join('');
+  if (eq.weapon && !inv[eq.weapon]) eq.weapon = null;
+  $('slots').innerHTML = HOT().map((k, i) => (k === 'hand' || inv[k] > 0) ? `<div class="slot panel has${(eq.weapon || 'hand') === k ? ' sel' : ''}"><span class="n">${i + 1}</span>${ico(k)}${WEAP[k].n}</div>` : '').join('');
   for (const k in views) views[k].visible = (eq.weapon || 'hand') === k;
   if (uiOpen === 'pack') renderPack();
 }
@@ -959,22 +1533,23 @@ function renderPack() {
   const slotNames = { weapon: 'Arma', body: 'Cuerpo', acc: 'Accesorio' };
   $('eqrow').innerHTML = Object.keys(slotNames).map(s => `<div class="eq"><div><small>${slotNames[s]}</small><b>${eq[s] ? ITEMS[eq[s]].n : s === 'weapon' ? 'Manos' : 'Vacío'}</b></div>${eq[s] ? `<button class="sm" data-a="uneq:${s}">Desequipar</button>` : ''}</div>`).join('');
   if (packTab === 'inv') {
-    const groups = [['Armas y equipo', ['weapon', 'body', 'acc']], ['Comida y medicina', ['food', 'med']], ['Materiales', ['mat', 'quest']]];
+    const groups = [['Armas y herramientas', ['weapon', 'ammo', 'tool']], ['Ropa y accesorios', ['body', 'acc']], ['Comida y medicina', ['food', 'med']], ['Materiales', ['mat', 'quest']]];
     $('packbody').innerHTML = groups.map(([gn, ts]) => {
       const items = Object.keys(ITEMS).filter(k => ts.includes(ITEMS[k].t) && inv[k] > 0);
       return `<h3 class="cond" style="margin:10px 0 8px;font-size:18px;color:var(--dim)">${gn}</h3>` + (items.length ? `<div class="grid">${items.map(k => {
         const it = ITEMS[k], isEq = Object.values(eq).includes(k); let act = '';
         if (['weapon', 'body', 'acc'].includes(it.t)) act = isEq ? `<button class="sm" data-a="uneq:${it.t === 'weapon' ? 'weapon' : it.t}">Desequipar</button>` : `<button class="sm pri" data-a="eq:${k}">Equipar</button>`;
         else if (it.t === 'food') act = `<button class="sm pri" data-a="use:${k}">Comer</button>`;
-        else if (it.t === 'med') act = `<button class="sm pri" data-a="use:${k}">Usar</button>`;
+        else if (it.t === 'med' || it.t === 'tool') act = `<button class="sm pri" data-a="use:${k}">Usar</button>`;
         return `<div class="it${isEq ? ' equipped' : ''}">${ico(k)}<b>${it.n}${inv[k] > 1 ? `<i>×${inv[k]}</i>` : ''}</b><span>${it.d}${isEq ? ' · Equipado' : ''}</span>${act ? `<div class="acts">${act}</div>` : ''}</div>`;
       }).join('')}</div>` : '<p style="color:var(--dim);margin:0">Nada todavía.</p>');
     }).join('');
   } else {
+    let lastC = '';
     $('packbody').innerHTML = RECIPES.map(r => {
-      const un = r.unlock(), dn = r.done && r.done(), ok = canPay(r.need) && (!r.near || r.near());
+      const un = r.unlock(), dn = r.done && r.done(), ok = canPay(r.need) && (!r.near || r.near()), head = r.c !== lastC ? `<h3 class="cond" style="margin:12px 0 8px;font-size:18px;color:var(--dim)">${r.c}</h3>` : ''; lastC = r.c;
       const need = Object.keys(r.need).map(k => `<span style="color:${(inv[k] || 0) >= r.need[k] ? 'var(--alien)' : '#e08a8a'}">${inv[k] || 0}/${r.need[k]} ${ITEMS[k].n.toLowerCase()}</span>`).join(' · ');
-      return `<div class="it" style="grid-template-columns:40px 1fr auto;margin-bottom:8px">${ico({ fire: 'wood', cook: 'cooked' }[r.id] || r.id)}<b>${r.n}</b><button class="sm pri" style="grid-row:span 2" data-a="craft:${r.id}" ${!un || dn || !ok ? 'disabled' : ''}>${dn ? 'Hecho' : un ? 'Fabricar' : 'Bloqueado'}</button><span>${un ? r.d + '<br>' + need : 'Se desbloquea al avanzar en la historia.'}</span></div>`;
+      return head + `<div class="it" style="grid-template-columns:40px 1fr auto;margin-bottom:8px">${ico({ fire: 'wood', cook: 'cooked' }[r.id] || r.id)}<b>${r.n}</b><button class="sm pri" style="grid-row:span 2" data-a="craft:${r.id}" ${!un || dn || !ok ? 'disabled' : ''}>${dn ? 'Hecho' : un ? 'Fabricar' : 'Bloqueado'}</button><span>${un ? r.d + (r.near ? ' <b style="color:var(--ember)">Fogata</b>' : '') + '<br>' + need : 'Se desbloquea al avanzar en la historia.'}</span></div>`;
     }).join('');
   }
 }
@@ -982,7 +1557,7 @@ $('pack').addEventListener('click', e => {
   const t = e.target.closest('[data-t]'); if (t) { packTab = t.dataset.t; renderPack(); return; }
   if (e.target.closest('[data-close]')) { closeUI(); return; }
   const b = e.target.closest('[data-a]'); if (!b) return; const [a, id] = b.dataset.a.split(':');
-  if (a === 'eq') equip(id); else if (a === 'uneq') unequip(id); else if (a === 'use') consume(id); else if (a === 'craft') { craft(id); if (id === 'fire' && fire.visible) { closeUI(); return; } }
+  if (a === 'eq') equip(id); else if (a === 'uneq') unequip(id); else if (a === 'use') consume(id); else if (a === 'craft') { craft(id); if ((id === 'fire' && fire.visible) || (id === 'shelter' && shelter.visible)) { closeUI(); return; } }
   renderHud(); renderPack();
 });
 $('map').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeUI(); });
@@ -1027,7 +1602,7 @@ function mapZoom(f, px, py) {
   const S = mapc.width; if (px === undefined) { px = S / 2; py = S / 2; }
   const [wx, wz] = s2w(px, py); MV.zoom = clamp(MV.zoom * f, 1, 7); const s = mapScale(); MV.x = wx - (px - S / 2) / s; MV.z = wz - (py - S / 2) / s; clampView(); drawMap();
 }
-function mapCenter() { MV.x = P.pos.x; MV.z = P.pos.z; if (MV.zoom < 1.6) MV.zoom = 1.6; clampView(); }
+function mapCenter() { const pp = P.cave ? P.cave.ent : P.pos; MV.x = pp.x; MV.z = pp.z; if (MV.zoom < 1.6) MV.zoom = 1.6; clampView(); }
 mapc.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = evPx(e); mapZoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, px, py); }, { passive: false });
 let drag = null;
 mapc.addEventListener('pointerdown', e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, vx: MV.x, vz: MV.z, moved: false }; mapc.setPointerCapture(e.pointerId); });
@@ -1058,6 +1633,7 @@ function drawMap() {
   if (mapFogDirty) buildMapFog();
   const x = mapc.getContext('2d'), s = mapScale(), f = S / 760, W = (wx, wz) => [(wx - MV.x) * s + S / 2, (wz - MV.z) * s + S / 2];
   x.fillStyle = '#123a48'; x.fillRect(0, 0, S, S);
+  if (P.cave) txt(`Estás en: ${P.cave.n}`, S / 2, S - 16 * f, '#ffe0b0', 16);
   const [l, t] = W(-MAPW, -MAPW), sz = MAPW * 2 * s; x.imageSmoothingEnabled = MV.zoom < 3; x.drawImage(mapBase, l, t, sz, sz); x.imageSmoothingEnabled = true; x.drawImage(mapFog, l, t, sz, sz);
   const txt = (tx, px, py, col = '#fff', size = 15) => { x.font = `700 ${size * f}px "Barlow Condensed",sans-serif`; x.textAlign = 'center'; x.lineWidth = 4 * f; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(tx, px, py); x.fillStyle = col; x.fillText(tx, px, py); };
   const diamond = (px, py, col, sd = 9) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillStyle = col; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.fillRect(-sd * f, -sd * f, sd * 2 * f, sd * 2 * f); x.strokeRect(-sd * f, -sd * f, sd * 2 * f, sd * 2 * f); x.restore(); };
@@ -1076,11 +1652,12 @@ function drawMap() {
   const [sx, sz2] = W(shuttle.position.x, shuttle.position.z); x.fillStyle = '#e0762f'; x.fillRect(sx - 7 * f, sz2 - 4 * f, 14 * f, 8 * f); txt('Nave', sx, sz2 - 10 * f);
   if (fire.visible) { const [a, b] = W(fire.position.x, fire.position.z); x.fillStyle = '#ffb347'; x.beginPath(); x.arc(a, b, 6 * f, 0, 7); x.fill(); txt('Fogata', a, b + 20 * f, '#ffb347', 13); }
   for (const k in GEN) { const G = GEN[k]; if (G.dead || !reached('tomas')) continue; const [a, b] = W(G.pos.x, G.pos.z); x.fillStyle = '#ff3b30'; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.fillRect(a - 6 * f, b - 6 * f, 12 * f, 12 * f); x.strokeRect(a - 6 * f, b - 6 * f, 12 * f, 12 * f); txt('Generador', a, b + 20 * f, '#ff8a7a', 12); }
-  const places = [[ramon.visible, -58, -6, 'Cabaña'], [unlocked.selva, RUINS.x, RUINS.z, 'Ruinas'], [unlocked.desierto, DRONE.x, DRONE.z, 'Dron caído'], [unlocked.montanas, PEAK.x, PEAK.z, 'Cumbre'], [unlocked.pantano, LAB.x, LAB.z, 'Laboratorio'], [reached('beacon'), BEACON.x, BEACON.z, 'Colina']];
+  const places = [[reached('nico'), VILLAGE.x, VILLAGE.z, 'Aldea de la Marea'], [shelter.visible, shelter.position.x, shelter.position.z, 'Refugio'], [ramon.visible, -58, -6, 'Cabaña'], [unlocked.selva, RUINS.x, RUINS.z, 'Ruinas'], [unlocked.desierto, DRONE.x, DRONE.z, 'Dron caído'], [unlocked.montanas, PEAK.x, PEAK.z, 'Cumbre'], [unlocked.pantano, LAB.x, LAB.z, 'Laboratorio'], [reached('beacon'), BEACON.x, BEACON.z, 'Colina']];
+  for (const cv of caveList) { if (!unlocked[ZONES[cv.def.zone].id]) continue; const [a, b] = W(cv.ent.x, cv.ent.z); x.fillStyle = '#6a4a2a'; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.beginPath(); x.arc(a, b + 3 * f, 7 * f, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.fillRect(a - 2.5 * f, b - 1 * f, 5 * f, 4 * f); txt(cv.n, a, b + 20 * f, '#e8c89a', 12); }
   for (const [ok, px, pz, n] of places) if (ok) { const [a, b] = W(px, pz); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
   for (const q of SQ) if (['avail', 'active', 'ret'].includes(q.st)) { const p = q.tg(q); if (!p) continue; const [a, b] = W(p.x, p.z); diamond(a, b, '#7fd8ff', 7); txt(q.n, a, b - 14 * f, '#7fd8ff', 14); }
   const mq = MQ[mi]; if (mq && mq.tg) { const p = mq.tg(); if (p) { const [a, b] = W(p.x, p.z); diamond(a, b, '#ff8a3c', 9); txt(mq.t, a, b - 16 * f, '#ff8a3c', 16); } }
-  const [px, pz] = W(P.pos.x, P.pos.z); x.save(); x.translate(px, pz); x.rotate(-P.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2 * f;
+  const pp = P.cave ? P.cave.ent : P.pos, [px, pz] = W(pp.x, pp.z); x.save(); x.translate(px, pz); x.rotate(-P.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2 * f;
   x.beginPath(); x.moveTo(0, -13 * f); x.lineTo(9 * f, 10 * f); x.lineTo(0, 4 * f); x.lineTo(-9 * f, 10 * f); x.closePath(); x.fill(); x.stroke(); x.restore();
   txt('N', S / 2, 24 * f, '#fff', 20); txt(`Zoom ×${MV.zoom.toFixed(1)}`, S - 50 * f, S - 14 * f, '#ccc', 13);
 }
@@ -1155,18 +1732,18 @@ function updEnding(dt) {
   if (heliT < 10) { heli.position.lerpVectors(from, top, heliT / 10); heli.lookAt(top); }
   else if (heliT < 14) heli.position.lerpVectors(top, land2, (heliT - 10) / 4);
   if (heliT > 10 && Math.random() < .5) puff(_a.set(heli.position.x + rand(-4, 4), H(heli.position.x, heli.position.z) + .3, heli.position.z + rand(-4, 4)), 0xd8cfb0, .6, new V3(rand(-3, 3), .5, rand(-3, 3)), 1, 2);
-  if (heliT > 15 && state === 'ending') win();
+  if (heliT > 15 && state === 'ending') cineEnding();
 }
 function win() {
   state = 'win'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on');
   const min = Math.round((performance.now() - stats.t0) / 60000);
-  $('wstats').innerHTML = [['Días sobrevividos', stats.day], ['Zonas exploradas', `${Object.values(unlocked).filter(Boolean).length}/5`], ['Robots destruidos', stats.kills], ['Animales cazados', stats.hunt], ['Árboles talados', stats.trees], ['Misiones opcionales', `${stats.side}/${SQ.length}`], ['Tiempo de juego', `${min} min`]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('wstats').innerHTML = [['Días sobrevividos', stats.day], ['Zonas exploradas', `${Object.values(unlocked).filter(Boolean).length}/5`], ['Robots destruidos', stats.kills], ['Animales cazados', stats.hunt], ['Árboles talados', stats.trees], ['Minerales extraídos', stats.ores], ['Misiones opcionales', `${stats.side}/${SQ.length}`], ['Tiempo de juego', `${min} min`]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   $('win').classList.add('on');
 }
 $('again').addEventListener('click', () => location.reload());
 function die() { state = 'dead'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on'); $('dead').classList.add('on'); }
 $('revive').addEventListener('click', () => {
-  $('dead').classList.remove('on'); const s = fire.visible ? fire.position : lucia.position; P.pos.set(s.x + 2, 0, s.z + 2); P.pos.y = H(P.pos.x, P.pos.z);
+  $('dead').classList.remove('on'); if (P.cave) { P.cave = null; setCaveVis(null); } const s = fire.visible ? fire.position : lucia.position; P.pos.set(s.x + 2, 0, s.z + 2); P.pos.y = H(P.pos.x, P.pos.z);
   P.hp = 60; P.food = Math.max(P.food, 45); for (const a of aliens) if (!a.boss && a.g.position.distanceTo(P.pos) < 25) a.flee = .01;
   state = mi >= MQ.length ? 'ending' : 'play'; lock();
 });
@@ -1177,13 +1754,14 @@ function pushOut(x, z, r) { const dx = P.pos.x - x, dz = P.pos.z - z, d = Math.h
 function fenceBlocks(x, z) { if (Math.hypot(x, z) < CR - .8) return false; const zi = zoneAt(x, z); return zi > 0 && !unlocked[ZONES[zi].id]; }
 function updPlayer(dt) {
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const moving = (fwd || str) && !dlg, gy = H(P.pos.x, P.pos.z), inWater = gy < SEA + .15;
+  const moving = (fwd || str) && !dlg, gy = P.cave ? 0 : H(P.pos.x, P.pos.z), inWater = !P.cave && gy < SEA + .15;
   const sprint = moving && (keys.ShiftLeft || keys.ShiftRight) && P.sta > 2 && fwd > 0;
   let sp = sprint ? 8.6 : 4.8; if (eq.acc !== 'boots') { if (inWater) sp *= .55; if (P.zone === 3) sp *= .75; }
   if (moving) {
     const l = Math.hypot(fwd, str), sx = Math.sin(P.yaw), cz = Math.cos(P.yaw);
     const nx = P.pos.x + (-sx * fwd + cz * str) / l * sp * dt, nz = P.pos.z + (-cz * fwd - sx * str) / l * sp * dt;
-    if (H(nx, nz) < SEA - 1.3) { if (performance.now() - deepTip > 4000) { deepTip = performance.now(); toast('El agua es demasiado profunda. No puedes dejar la isla.'); } }
+    if (P.cave) { const cv = P.cave; if (caveInside(cv, nx, nz)) { P.pos.x = nx; P.pos.z = nz; } else if (caveInside(cv, nx, P.pos.z)) P.pos.x = nx; else if (caveInside(cv, P.pos.x, nz)) P.pos.z = nz; }
+    else if (H(nx, nz) < SEA - 1.3) { if (performance.now() - deepTip > 4000) { deepTip = performance.now(); toast('El agua es demasiado profunda. No puedes dejar la isla.'); } }
     else if (fenceBlocks(nx, nz)) { if (performance.now() - fenceTip > 3500) { fenceTip = performance.now(); toast('Valla de energía robot. Destruye su generador para pasar (mira el mapa).', true); tone(120, .2, 'sawtooth', .05); } }
     else { P.pos.x = nx; P.pos.z = nz; }
     P.bob += dt * (sprint ? 14 : 9);
@@ -1192,8 +1770,9 @@ function updPlayer(dt) {
   for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
   // robots y animales grandes también son sólidos
   for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
-  for (const a of animals) if (!a.dead && (a.kind === 'boar' || a.kind === 'goat')) pushOut(a.g.position.x, a.g.position.z, .5);
-  const g2 = Math.max(groundAt(P.pos.x, P.pos.z), SEA - 1.1);
+  for (const a of animals) if (!a.dead && a.rr >= .7) pushOut(a.g.position.x, a.g.position.z, a.rr * .65 * a.g.scale.x);
+  for (const w of tribals) if (w.g.visible) pushOut(w.g.position.x, w.g.position.z, .35);
+  const g2 = P.cave ? groundAt(P.pos.x, P.pos.z) : Math.max(groundAt(P.pos.x, P.pos.z), SEA - 1.1);
   if (keys.Space && P.ground && !dlg && P.sta > 5) { P.vy = 7.2; P.ground = false; P.sta -= 6; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
   if (P.pos.y <= g2) { P.pos.y = g2; P.vy = 0; P.ground = true; }
@@ -1201,7 +1780,7 @@ function updPlayer(dt) {
   else P.ground = false;
   const heat = P.zone === 2 && eq.acc !== 'canteen' ? 2.4 : 1;
   P.food = Math.max(0, P.food - dt * (sprint ? .55 : .32) * heat);
-  if (P.food <= 0) P.hp -= dt * 1.5; else if (P.food > 40 && P.hp < 100 && P.zone !== 4) P.hp = Math.min(100, P.hp + dt * .5);
+  if (P.food <= 0) P.hp -= dt * 1.5; else if (P.food > 40 && P.hp < 100 && (P.zone !== 4 || P.cave)) P.hp = Math.min(100, P.hp + dt * (eq.acc === 'amulet' ? 1 : .5));
   if (nearFire() && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 3);
   climate(dt);
   if (P.hp <= 0) { P.hp = 0; die(); }
@@ -1214,12 +1793,14 @@ function updPlayer(dt) {
 }
 function guards(key, pos, n, radius = 32) { if (flags['g_' + key] || pos.distanceTo(P.pos) > radius) return; flags['g_' + key] = true; for (let i = 0; i < n; i++) spawnAlien(pos.x, pos.z, 4, 9, { stay: true }); toast('¡Hay robots custodiando la zona!', true); }
 function updAliens(dt) {
-  const want = at('rescue') ? 8 : at('night') ? 4 : isNight() && reached('spear') ? 4 : 0;
+  const want = at('rescue') ? 8 : at('storm') ? 5 : at('night') ? 4 : (isNight() && reached('spear')) || (storm.on && reached('partE')) ? 4 : 0;
   spawnT -= dt; const alive = aliens.filter(a => !a.dead && !a.flee && !a.stay).length;
-  if (state === 'play' && alive < want && spawnT <= 0) { const c = at('rescue') ? BEACON : P.pos; spawnAlien(c.x, c.z, at('rescue') ? 22 : 28, at('rescue') ? 34 : 44); spawnT = at('rescue') ? 2 : 4.5; }
-  const day = !isNight() && !at('night') && !at('rescue');
+  if (state === 'play' && !P.cave && alive < want && spawnT <= 0) { const c = at('rescue') ? BEACON : P.pos; spawnAlien(c.x, c.z, at('rescue') ? 22 : 28, at('rescue') ? 34 : 44); spawnT = at('rescue') ? 2 : 4.5; }
+  const day = !isNight() && !at('night') && !at('rescue') && !storm.on;
   for (const k in GEN) if (!GEN[k].dead && reached('tomas')) guards('gen' + k, GEN[k].pos, 3);
-  for (const k in PARTS) if (partObjs[k].visible && unlocked[k]) guards('part' + k, PARTS[k], 3);
+  for (const k in PARTS) if (k !== 'montanas' && partObjs[k].visible && unlocked[k]) guards('part' + k, PARTS[k], 3);
+  if (P.cave === caves.montanas) guards('icecave', caves.montanas.c, 3, 60);
+  if (P.cave === caves.bosque && at('mine') && inv.iron >= 4 && inv.coal >= 2 && !flags.caveIn && P.pos.distanceTo(caves.bosque.exitP) > 8) caveIn(caves.bosque);
   const nq = sq('nest'); if (nq.st === 'active') guards('nest', NEST, 3, 35);
   if (nq.st === 'active' && eggs.every(e => e.dead)) { nq.st = 'ret'; toast('Fábrica destruida. Vuelve con Sofía.'); hudDirty = true; }
   const hq = sq('hunter'); if (hq.st === 'active' && stats.boars - hq.base >= 3) { hq.st = 'ret'; toast('Tienes los jabalíes. Vuelve con Mara.'); hudDirty = true; }
@@ -1227,6 +1808,7 @@ function updAliens(dt) {
   for (let i = aliens.length - 1; i >= 0; i--) {
     const a = aliens[i], g = a.g; a.t += dt;
     if (a.dead) { a.dead -= dt; g.position.y -= dt * 1.2; g.rotation.z += dt * 1.5; if (a.dead <= 0) { scene.remove(g); aliens.splice(i, 1); } continue; }
+    if (a.rise > 0) { a.rise -= dt; const gy = baseH(g.position.x, g.position.z); g.position.y = gy - a.rise * 1.3; g.rotation.y = Math.atan2(P.pos.x - g.position.x, P.pos.z - g.position.z); if (Math.random() < .5) puff(_a.set(g.position.x + rand(-.7, .7), gy + .2, g.position.z + rand(-.7, .7)), 0xd5b06a, .4, new V3(rand(-1, 1), 1.5, rand(-1, 1)), 1, 1.5); continue; }
     if (day && !a.flee && !a.stay) a.flee = .01;
     const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
     let mx = 0, mz = 0;
@@ -1237,12 +1819,12 @@ function updAliens(dt) {
     if (fire.visible && !a.flee && !a.boss) { const fx = g.position.x - fire.position.x, fz = g.position.z - fire.position.z, fd = Math.hypot(fx, fz); if (fd < 7.5) { mx = fx / fd; mz = fz / fd; } }
     for (const o of aliens) if (o !== a && !o.dead) { const ox = g.position.x - o.g.position.x, oz = g.position.z - o.g.position.z, od = Math.hypot(ox, oz); if (od < 1.2 && od > 0) { mx += ox / od * .6; mz += oz / od * .6; } }
     const sp = a.sp * (a.flee ? 1.4 : 1) * (at('rescue') ? 1.15 : 1), nx = g.position.x + mx * sp * dt, nz = g.position.z + mz * sp * dt;
-    if (H(nx, nz) > SEA - .8) { g.position.x = nx; g.position.z = nz; }
-    g.position.y = Math.max(H(g.position.x, g.position.z), SEA - .8);
+    const cvA = caveAt(nx, nz); if (cvA ? caveInside(cvA, nx, nz, .5) : H(nx, nz) > SEA - .8) { g.position.x = nx; g.position.z = nz; }
+    g.position.y = cvA ? cvA.c.y : Math.max(H(g.position.x, g.position.z), SEA - .8);
     g.rotation.y = Math.atan2(mx || dx, mz || dz);
     const sw = (mx || mz) ? Math.sin(a.t * 11) * .6 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -1 - sw * .5; a.arms[1].rotation.x = -1 + sw * .5;
     a.cd -= dt; a.growl -= dt; if (a.growl < 0 && d < 25) { a.growl = rand(4, 9); sfx.growl(); }
-    if (!a.flee && d < (a.boss ? 3.4 : 1.9) && a.cd <= 0 && Math.abs(P.pos.y - g.position.y) < 2 * a.sc && !dlg) { a.cd = a.boss ? 1.6 : 1.1; hurt(a.boss ? 20 : 9); a.arms[0].rotation.x = -2; }
+    if (!a.flee && state === 'play' && d < (a.boss ? 3.4 : 1.9) && a.cd <= 0 && Math.abs(P.pos.y - g.position.y) < 2 * a.sc && !dlg) { a.cd = a.boss ? 1.6 : 1.1; hurt(a.boss ? 20 : 9); a.arms[0].rotation.x = -2; }
     a.flash = Math.max(0, a.flash - dt); a.mat.emissive.setRGB(a.flash > 0 ? .8 : 0, 0, 0);
   }
 }
@@ -1252,8 +1834,15 @@ function updWorld(dt, t) {
   for (const b of bushes) if (!b.ber.visible && (b.regrow -= dt) <= 0) b.ber.visible = true;
   for (const m of mushrooms) if (!m.g.visible && (m.regrow -= dt) <= 0) m.g.visible = true;
   for (const c of cacti) if (!c.fr.visible && (c.regrow -= dt) <= 0) c.fr.visible = true;
+  for (const f of fibers) if (!f.b.visible && (f.regrow -= dt) <= 0) f.b.visible = true;
+  for (const f of feathers) if (!f.g.visible && (f.regrow -= dt) <= 0) f.g.visible = true;
+  for (const o of ores) if (!o.chunks.visible && (o.regrow -= dt) <= 0) o.chunks.visible = true;
+  villageFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 12 + i * 2) * .25, 1));
+  if (empT >= 0) { empT += dt; const sc = 1 + empT * 30; empRing.scale.set(sc, sc, sc); empRing.material.opacity = Math.max(0, .8 - empT * 1.6); if (empT > .5) { empT = -1; empRing.position.y = -99; } }
+  updArrows(dt);
   cullT -= dt; if (cullT < 0) { cullT = .3; const cx = camera.position.x, cz = camera.position.z, R2 = (state === 'menu' || state === 'intro' ? 400 : 190) ** 2; for (const o of cull) o.visible = (o.position.x - cx) ** 2 + (o.position.z - cz) ** 2 < R2; }
   smokeT -= dt; if (smokeT < 0 && state !== 'menu') { smokeT = .18; puff(_a.set(C.x + rand(-1, 1), H(C.x, C.z) + 2, C.z + rand(-1, 1)), 0x4a4a4a, rand(.25, .5), new V3(rand(-.3, .3) + .4, rand(1.5, 2.5), rand(-.3, .3)), 4, 1.8, 0, .3); }
+  if (!fire.visible) fireLight.intensity = 0;
   if (fire.visible) { fireFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 13 + i * 2) * .25, 1)); fireLight.intensity = 1.6 + Math.sin(t * 17) * .25 + Math.sin(t * 7) * .2; if (Math.random() < .1) puff(_a.copy(fire.position).setY(fire.position.y + 1), 0xffa040, .06, new V3(rand(-.3, .3), 2, rand(-.3, .3)), .8); }
   if (beacon.visible) { beaconFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 11 + i * 2) * .3, 1)); beaconLight.intensity = 3 + Math.sin(t * 13) * .5; }
   ring.material.opacity = .5 + Math.sin(t * 4) * .4;
@@ -1261,12 +1850,12 @@ function updWorld(dt, t) {
   for (const k in GEN) { const G = GEN[k]; if (!G.dead) { G.core.rotation.y += dt * 2; G.rg.rotation.x = Math.PI / 2 + Math.sin(t * 2) * .3; G.rg.rotation.y += dt; } }
   mFence.opacity = .13 + Math.sin(t * 3) * .05;
   for (const e of eggs) if (!e.dead) { e.m.material.emissive.setRGB(.05, .3 + Math.sin(t * 3) * .15, .6 + Math.sin(t * 3) * .2); e.m.rotation.y += dt * 1.5; }
-  for (const n of npcs) if (n.visible) { if (n.position.distanceTo(P.pos) < 8) n.rotation.y = Math.atan2(P.pos.x - n.position.x, P.pos.z - n.position.z); n.userData.ex.position.y = 2.7 + Math.sin(t * 3) * .08; if (n.position.distanceTo(P.pos) < 40) animNPC(n, t, dt); }
+  for (const n of npcs) if (n.visible) { n.userData.body.visible = n.position.distanceTo(P.pos) < 90; if (n.position.distanceTo(P.pos) < 8) n.rotation.y = Math.atan2(P.pos.x - n.position.x, P.pos.z - n.position.z); n.userData.ex.position.y = 2.7 + Math.sin(t * 3) * .08; if (n.position.distanceTo(P.pos) < 40) animNPC(n, t, dt); }
   if (capsFall >= 0) { capsFall += dt; const u = Math.min(1, capsFall / 3); capsule.position.set(CAPS.x + (1 - u) * 40, CAPS.y + (1 - u) * 120, CAPS.z - (1 - u) * 30); if (Math.random() < .8 && u < 1) puff(capsule.position, 0xff9a40, .7, new V3(0, 1, 0), 1, 1.5); if (u >= 1) { capsFall = -1; sfx.boom(); burst(capsule.position, 0xffa040, 20, 6, .3); capsule.rotation.z = .15; } }
   if (capsule.visible && capsFall < 0 && !flags.capsOpen && Math.random() < .05) puff(_a.copy(CAPS).setY(CAPS.y + 2.5), 0x777777, .5, new V3(.3, 1.5, 0), 3, 2, 0, .5);
   mother.rotation.y += dt * .02; mother.getObjectByName('beam').material.opacity = .08 + Math.sin(t * .7) * .04;
   sea.position.y = SEA + Math.sin(t * .6) * .06;
-  lamp.intensity = lampOn && eq.acc === 'lamp' ? 1.6 : 0;
+  lamp.intensity = (lampOn && eq.acc === 'lamp') || (eq.acc === 'helmet' && (P.cave || isNight() || storm.k > .5)) ? 1.6 : 0;
 }
 function updHud(dt) {
   if (hudDirty) renderHud();
@@ -1296,11 +1885,13 @@ function frame(now) {
   npcCol.forEach((c, i) => { c.on = npcs[i].visible; c.x = npcs[i].position.x; c.z = npcs[i].position.z; });
   if (state === 'menu') { updAnimals(dt, t); const a = t * .04; camera.position.set(Math.sin(a) * 210, 70, Math.cos(a) * 210); camera.lookAt(0, 10, 0); hour = 18.6; updDay(0); updWorld(dt, t); updParticles(dt); }
   else if (state === 'intro') { updIntro(dt); updDay(0); updWorld(dt, t); updParticles(dt); }
+  else if (state === 'cine') { updCine(dt); updDay(dt * .3); updStorm(dt); updWeather(dt); updAliens(dt); updAnimals(dt, t); updTribe(dt, t); updWorld(dt, t); updParticles(dt); if (heli.visible) rotor.rotation.y += dt * 25; }
   else if ((state === 'play' || state === 'ending') && !uiOpen && !$('pause').classList.contains('on')) {
     swingT = Math.max(0, swingT - dt); if (mouseDown && swingT <= 0 && !dlg) attack();
     shake = Math.max(0, shake - dt);
     if (state === 'play' && at('rescue') && !dlg) rescueT -= dt;
-    updPlayer(dt); updDay(dt); updWeather(dt); updAliens(dt); updAnimals(dt, t); updWorld(dt, t); updParticles(dt); checkMain(); unlockSides();
+    if (state === 'play' && at('storm') && !dlg) stormT -= dt;
+    updPlayer(dt); updStorm(dt); updDay(dt); updWeather(dt); updAliens(dt); updAnimals(dt, t); updTribe(dt, t); updWorld(dt, t); updParticles(dt); if (state === 'play') { checkMain(); unlockSides(); }
     if (state === 'ending') updEnding(dt);
     updHud(dt);
   } else if (uiOpen === 'map') drawMap();
@@ -1309,5 +1900,5 @@ function frame(now) {
 populate(); buildMapBase();
 $('go').addEventListener('click', () => { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } lock(); startIntro(); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip };
+if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip };
 }
