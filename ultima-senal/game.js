@@ -256,25 +256,93 @@ const gLaser = new THREE.CylinderGeometry(.09, .09, 1, 4); gLaser.rotateX(Math.P
 const lasers = [0, 1, 2].map(() => { const l = mesh(gLaser, B(0xff4a3a), 0, 0, 0, scene); l.visible = false; return l; });
 function laserBetween(l, a, b) { l.position.copy(a).add(b).multiplyScalar(.5); l.lookAt(b); l.scale.set(1, 1, a.distanceTo(b)); l.visible = true; }
 
-function makeNPC(name, shirt, pants, hair) {
-  const g = new THREE.Group(), skin = M(0xd9a27c);
-  for (const s of [-.14, .14]) mesh(new THREE.BoxGeometry(.2, .85, .22), M(pants), s, .43, 0, g);
-  mesh(new THREE.BoxGeometry(.58, .72, .3), M(shirt), 0, 1.22, 0, g);
-  for (const s of [-.38, .38]) mesh(new THREE.BoxGeometry(.16, .68, .18), M(shirt), s, 1.2, 0, g);
-  mesh(new THREE.SphereGeometry(.21, 10, 8), skin, 0, 1.78, 0, g);
-  mesh(new THREE.SphereGeometry(.23, 10, 8, 0, 6.3, 0, 1.5), M(hair), 0, 1.82, -.02, g);
-  const tag = label(name, '#ffd7b8'); tag.position.y = 2.3; g.add(tag);
-  const ex = label('!', '#7fd8ff', 2); ex.position.y = 2.75; ex.visible = false; g.add(ex);
-  g.userData = { ex, name }; scene.add(g); return g;
+// Personas: proporciones realistas, cara (ojos, cejas, nariz, boca, orejas) y pelo largo/corto según género
+const gHead = new THREE.SphereGeometry(.12, 16, 12), gEye = new THREE.SphereGeometry(.021, 8, 6), gPup = new THREE.SphereGeometry(.012, 8, 6);
+const gHairCap = new THREE.SphereGeometry(.128, 16, 10, 0, Math.PI * 2, 0, 1.12), gBack = (t) => new THREE.SphereGeometry(.13, 16, 10, Math.PI, Math.PI, 0, t);
+function limb(rt, rb, h, mat, x, y, z, p) { const m = mesh(new THREE.CylinderGeometry(rt, rb, h, 9), mat, x, y, z, p); return m; }
+function makeNPC(name, shirt, pants, hair, o = {}) {
+  const f = o.g === 'f', g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = M(o.skin || 0xd9a27c), mS = M(shirt), mP = M(pants), mH = M(hair), mShoe = M(o.shoe || 0x2b2622), dark = M(0x1d1a18), white = M(0xf4f1ea);
+  const sw = f ? .17 : .2;                                 // ancho de hombros
+  // Piernas y calzado
+  for (const s of [-1, 1]) {
+    const x = s * (f ? .085 : .095);
+    mesh(new THREE.BoxGeometry(.11, .08, .26), mShoe, x, .04, .035, body);
+    limb(.062, .052, .46, mP, x, .31, 0, body);
+    limb(f ? .088 : .085, .066, .44, mP, x, .74, 0, body);
+  }
+  // Cadera, cinturón, torso
+  mesh(new THREE.CylinderGeometry(f ? .19 : .17, f ? .2 : .17, .16, 12), mP, 0, .97, 0, body).scale.z = .65;
+  mesh(new THREE.CylinderGeometry(f ? .155 : .17, f ? .175 : .172, .04, 12), M(0x2a2420), 0, 1.06, 0, body).scale.z = .68;
+  const torso = new THREE.Group(); torso.position.y = 1.06; body.add(torso);
+  if (f) { mesh(new THREE.CylinderGeometry(.165, .145, .26, 12), mS, 0, .13, 0, torso).scale.z = .66;
+           mesh(new THREE.CylinderGeometry(.19, .165, .24, 12), mS, 0, .37, 0, torso).scale.z = .7;
+           mesh(new THREE.SphereGeometry(.12, 12, 8), mS, 0, .32, .045, torso).scale.set(1.2, .55, .6); }
+  else   mesh(new THREE.CylinderGeometry(.215, .17, .5, 12), mS, 0, .25, 0, torso).scale.z = .62;
+  mesh(new THREE.CylinderGeometry(.075, .1, .05, 10), mS, 0, .5, 0, torso);             // cuello de la camisa
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.066, 10, 8), mS, s * sw, .45, 0, torso);
+  // Brazos (pivotan en el hombro)
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(s * (sw + .04), .45, 0); a.rotation.z = s * .07; torso.add(a);
+    limb(.058, .05, .3, mS, 0, -.16, 0, a);
+    limb(.047, .04, .27, o.sleeves ? mS : skin, 0, -.44, .01, a);
+    mesh(new THREE.SphereGeometry(.048, 8, 6), skin, 0, -.6, .015, a).scale.set(.8, 1.25, 1);
+    arms.push(a);
+  }
+  // Cabeza
+  const head = new THREE.Group(); head.position.y = .52; torso.add(head);
+  limb(.048, .055, .12, skin, 0, .03, 0, head);
+  const hc = new THREE.Group(); hc.position.y = .19; head.add(hc);                       // centro del cráneo
+  mesh(gHead, skin, 0, 0, 0, hc).scale.set(f ? .95 : 1, 1.18, 1.08);
+  mesh(new THREE.SphereGeometry(.07, 10, 8), skin, 0, -.075, .03, hc).scale.set(f ? 1.05 : 1.2, .8, 1.1); // mandíbula
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(s * .044, .018, .108); hc.add(e);
+    mesh(gEye, white, 0, 0, 0, e).scale.set(1.15, .8, .6);
+    mesh(gPup, M(o.eye || 0x4a2f1c), 0, 0, .011, e); mesh(new THREE.SphereGeometry(.006, 6, 4), dark, 0, 0, .021, e);
+    eyes.push(e);
+    mesh(new THREE.BoxGeometry(.052, f ? .009 : .014, .016), mH, s * .046, .052, .122, hc).rotation.z = -s * .1;  // cejas
+    if (!f || o.ears) mesh(new THREE.SphereGeometry(.03, 8, 6), skin, s * .117, .0, -.005, hc).scale.set(.45, 1, .75); // orejas
+  }
+  const nose = mesh(new THREE.BoxGeometry(.028, .06, .035), skin, 0, -.015, .135, hc); nose.rotation.x = -.25;
+  mesh(new THREE.SphereGeometry(.018, 8, 6), skin, 0, -.042, .143, hc);
+  mesh(new THREE.BoxGeometry(f ? .046 : .052, f ? .014 : .01, .014), M(f ? 0xb05555 : 0x9a5a4c), 0, -.078, .121, hc);   // boca
+  // Pelo
+  { const c = mesh(gHairCap, mH, 0, .018, -.006, hc); c.scale.set(f ? .99 : 1.03, 1.15, 1.09); c.rotation.x = f ? .2 : .12; }
+  mesh(gBack(f ? 2.3 : 1.9), mH, 0, .01, -.008, hc).scale.set(f ? 1 : 1.02, 1.15, 1.08);
+  if (f) {
+    const long = mesh(new THREE.CylinderGeometry(.13, .15, .42, 14, 1, true, Math.PI / 2, Math.PI), mH, 0, -.2, -.02, hc); long.scale.z = .75; long.material = M(hair, { side: THREE.DoubleSide });
+    mesh(new THREE.BoxGeometry(.25, .42, .05), mH, 0, -.2, -.1, hc);                           // melena por detrás
+    for (const s of [-1, 1]) { const l = mesh(new THREE.BoxGeometry(.04, .3, .09), mH, s * .118, -.1, .0, hc); l.rotation.z = s * .05; }  // mechones al costado
+    if (o.pony) { mesh(new THREE.SphereGeometry(.05, 8, 6), mH, 0, .04, -.14, hc); }
+  } else {
+    if (o.beard) {
+      mesh(new THREE.SphereGeometry(.123, 14, 8, 0, Math.PI, 2.15, .8), mH, 0, -.008, .0, hc).scale.set(1, 1.18, 1.1);
+      mesh(new THREE.BoxGeometry(.075, .016, .02), mH, 0, -.062, .13, hc);                       // bigote
+    } else if (o.stubble) mesh(new THREE.SphereGeometry(.122, 14, 8, 0, Math.PI, 1.95, .9), M(o.stubble), 0, 0, .002, hc).scale.set(1, 1.18, 1.08);
+  }
+  if (f) body.scale.setScalar(.95);
+  const tag = label(name, '#ffd7b8'); tag.position.y = 2.25; g.add(tag);
+  const ex = label('!', '#7fd8ff', 2); ex.position.y = 2.7; ex.visible = false; g.add(ex);
+  g.userData = { ex, name, arms, torso, head, eyes, ph: Math.random() * 6, blink: 2 + Math.random() * 3 }; scene.add(g); return g;
+}
+function animNPC(n, t, dt) {
+  const u = n.userData, b = t * 1.6 + u.ph;
+  u.torso.scale.y = 1 + Math.sin(b) * .008;
+  u.arms[0].rotation.x = Math.sin(b * .5) * .05; u.arms[1].rotation.x = -Math.sin(b * .5) * .05;
+  u.head.rotation.y = Math.sin(t * .4 + u.ph) * .18; u.head.rotation.x = Math.sin(t * .3 + u.ph) * .04;
+  u.blink -= dt; const closed = u.blink < 0; for (const e of u.eyes) e.scale.y = closed ? .1 : 1;
+  if (u.blink < -.12) u.blink = 2 + Math.random() * 4;
 }
 function placeNPC(g, x, z) { g.position.set(x, H(x, z), z); }
-const lucia = makeNPC('Lucía', 0x2f6f8f, 0x33363c, 0x3a2416); placeNPC(lucia, C.x - 4, C.z + 9);
-const tomas = makeNPC('Tomás', 0x9b3b2e, 0x4a4232, 0x1d1d1d); placeNPC(tomas, -14, -62); tomas.visible = false;
-const ramon = makeNPC('Ramón', 0x6e6a3a, 0x3a3326, 0xbcbcbc); placeNPC(ramon, -53, -2); ramon.visible = false;
-const sofia = makeNPC('Sofía', 0x4f5b38, 0x2f3524, 0x6b3a1e); placeNPC(sofia, -26, 28); sofia.visible = false;
-const mara = makeNPC('Mara', 0x7a4a2a, 0x3b3424, 0x111111); placeNPC(mara, 100, -18); mara.visible = false;
-const kai = makeNPC('Kai', 0xd8c49a, 0x8a7350, 0x2a1a10); placeNPC(kai, 22, 112); kai.visible = false;
-const elena = makeNPC('Elena', 0xe6e6e0, 0x4a5560, 0xb0703a); placeNPC(elena, -62, 24); elena.visible = false;
+const lucia = makeNPC('Lucía', 0x2f6f8f, 0x33363c, 0x3a2416, { g: 'f', skin: 0xe2b08e, eye: 0x3c6b3a }); placeNPC(lucia, C.x - 4, C.z + 9);
+const tomas = makeNPC('Tomás', 0x9b3b2e, 0x4a4232, 0x1d1d1d, { g: 'm', skin: 0xc68f68, stubble: 0x7d5a44 }); placeNPC(tomas, -14, -62); tomas.visible = false;
+const ramon = makeNPC('Ramón', 0x6e6a3a, 0x3a3326, 0xbcbcbc, { g: 'm', skin: 0xd9a27c, beard: true, sleeves: true, eye: 0x5a6a7a }); placeNPC(ramon, -53, -2); ramon.visible = false;
+const sofia = makeNPC('Sofía', 0x4f5b38, 0x2f3524, 0x6b3a1e, { g: 'f', skin: 0xf0c7a6, eye: 0x2d4f7a, sleeves: true }); placeNPC(sofia, -26, 28); sofia.visible = false;
+const mara = makeNPC('Mara', 0x55663a, 0x3b3424, 0x111111, { g: 'f', skin: 0x8d5a3b, pony: true }); placeNPC(mara, 100, -18); mara.visible = false;
+const kai = makeNPC('Kai', 0xd8c49a, 0x8a7350, 0x2a1a10, { g: 'm', skin: 0xa8724c, shoe: 0x6b5236 }); placeNPC(kai, 22, 112); kai.visible = false;
+const elena = makeNPC('Elena', 0xe6e6e0, 0x4a5560, 0xb0703a, { g: 'f', skin: 0xe8b996, eye: 0x4a7a5a, sleeves: true }); placeNPC(elena, -62, 24); elena.visible = false;
 const npcs = [lucia, tomas, ramon, sofia, mara, kai, elena];
 const npcCol = npcs.map(n => addCol(n.position.x, n.position.z, .45));
 
@@ -1193,7 +1261,7 @@ function updWorld(dt, t) {
   for (const k in GEN) { const G = GEN[k]; if (!G.dead) { G.core.rotation.y += dt * 2; G.rg.rotation.x = Math.PI / 2 + Math.sin(t * 2) * .3; G.rg.rotation.y += dt; } }
   mFence.opacity = .13 + Math.sin(t * 3) * .05;
   for (const e of eggs) if (!e.dead) { e.m.material.emissive.setRGB(.05, .3 + Math.sin(t * 3) * .15, .6 + Math.sin(t * 3) * .2); e.m.rotation.y += dt * 1.5; }
-  for (const n of npcs) if (n.visible) { if (n.position.distanceTo(P.pos) < 8) n.rotation.y = Math.atan2(P.pos.x - n.position.x, P.pos.z - n.position.z); n.userData.ex.position.y = 2.75 + Math.sin(t * 3) * .08; }
+  for (const n of npcs) if (n.visible) { if (n.position.distanceTo(P.pos) < 8) n.rotation.y = Math.atan2(P.pos.x - n.position.x, P.pos.z - n.position.z); n.userData.ex.position.y = 2.7 + Math.sin(t * 3) * .08; if (n.position.distanceTo(P.pos) < 40) animNPC(n, t, dt); }
   if (capsFall >= 0) { capsFall += dt; const u = Math.min(1, capsFall / 3); capsule.position.set(CAPS.x + (1 - u) * 40, CAPS.y + (1 - u) * 120, CAPS.z - (1 - u) * 30); if (Math.random() < .8 && u < 1) puff(capsule.position, 0xff9a40, .7, new V3(0, 1, 0), 1, 1.5); if (u >= 1) { capsFall = -1; sfx.boom(); burst(capsule.position, 0xffa040, 20, 6, .3); capsule.rotation.z = .15; } }
   if (capsule.visible && capsFall < 0 && !flags.capsOpen && Math.random() < .05) puff(_a.copy(CAPS).setY(CAPS.y + 2.5), 0x777777, .5, new V3(.3, 1.5, 0), 3, 2, 0, .5);
   mother.rotation.y += dt * .02; mother.getObjectByName('beam').material.opacity = .08 + Math.sin(t * .7) * .04;
@@ -1241,5 +1309,5 @@ function frame(now) {
 populate(); buildMapBase();
 $('go').addEventListener('click', () => { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } lock(); startIntro(); });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip };
+if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip };
 }
