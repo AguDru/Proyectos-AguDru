@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Última Señal</title>
-<meta name="claude:search" content="Juego 3D de supervivencia en primera persona en una gran isla invadida por robots, con cinco zonas de clima distinto, cuevas con minerales, una tribu nativa, tormentas y cinemáticas con voces. La historia se divide en tres capítulos: sobrevivir en la isla, escapar de ella derribando una torre antiaérea, y llegar a una ciudad en ruinas casi vacía donde buscas suministros, rescatas sobrevivientes y preparas un barco. Talas, cazas muchos tipos de animales, picas hierro, cobre, oro y cristal, fundes lingotes, fabricas armas, arco y refugio, rompes generadores para abrir zonas y cumples 47 misiones principales y 12 opcionales. Guarda la partida para seguir más tarde. Incluye inventario, mapa con zoom y rutas, y menú de pausa; estilo low-poly parecido a un juego de supervivencia o crafting.">
+<meta name="claude:search" content="Juego 3D de supervivencia en primera persona en una gran isla invadida por robots, con cinco zonas de clima distinto, cuevas con minerales, una tribu nativa, tormentas y cinemáticas con voces. La historia se divide en tres capítulos: sobrevivir en la isla, escapar de ella derribando una torre antiaérea, y llegar a una ciudad en ruinas casi vacía donde buscas suministros, rescatas sobrevivientes y preparas un barco. Talas, cazas muchos tipos de animales, picas hierro, cobre, oro y cristal, fundes lingotes, fabricas armas, arco y refugio, rompes generadores para abrir zonas y cumples 47 misiones principales y 12 opcionales. Puedes cultivar maíz y zanahorias en huertos, plantar árboles y domar caballos salvajes para recorrer la isla al galope. Guarda la partida para seguir más tarde. Incluye inventario, mapa con zoom y rutas, y menú de pausa; estilo low-poly parecido a un juego de supervivencia o crafting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -156,7 +156,7 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
     <div><kbd>Clic</kbd> talar / atacar / picar</div><div><kbd>E</kbd> interactuar</div>
     <div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>C</kbd> fabricar</div>
     <div><kbd>I</kbd> inventario</div><div><kbd>M</kbd> mapa y rutas</div>
-    <div><kbd>1–7</kbd> armas y herramientas</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>G</kbd> pulso EMP · <kbd>P</kbd> pausa</div>
+    <div><kbd>1–7</kbd> armas y herramientas</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>G</kbd> pulso EMP · <kbd>P</kbd> pausa</div><div><kbd>H</kbd> caballo: montar / bajar / silbar</div>
   </div>
   <div class="warn">Necesita teclado y ratón. Se carga en unos segundos.</div>
 </div>
@@ -201,7 +201,7 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
 <div id="pause" class="ov"><h2>Pausa</h2><div class="pm"><button class="btn" id="resume">Continuar</button><button class="btn ghost" id="saveBtn">Guardar partida</button><button class="btn" id="saveMenu">Guardar y salir al menú</button><button class="btn ghost" id="restart">Salir sin guardar</button></div>
   <div class="opts"><button class="btn ghost sm2" data-opt="voice">Voces: sí</button><button class="btn ghost sm2" data-opt="music">Música: sí</button><button class="btn ghost sm2" data-opt="hq">Gráficos: alto</button></div>
   <p style="color:var(--dim);font-size:14px;margin:4px 0">La partida también se guarda sola al completar cada misión.</p>
-  <div class="keys"><div><kbd>W A S D</kbd> moverse</div><div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>Clic</kbd> talar / atacar / cazar</div><div><kbd>E</kbd> interactuar</div><div><kbd>I</kbd> inventario · <kbd>C</kbd> fabricar</div><div><kbd>M</kbd> mapa · <kbd>P</kbd> pausa</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>1–7</kbd> armas y herramientas · <kbd>G</kbd> EMP</div></div></div>
+  <div class="keys"><div><kbd>W A S D</kbd> moverse</div><div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>Clic</kbd> talar / atacar / cazar</div><div><kbd>E</kbd> interactuar</div><div><kbd>I</kbd> inventario · <kbd>C</kbd> fabricar</div><div><kbd>M</kbd> mapa · <kbd>P</kbd> pausa</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>1–7</kbd> armas y herramientas · <kbd>G</kbd> EMP</div><div><kbd>H</kbd> caballo: montar / bajar / silbar</div></div></div>
 <div id="dead" class="ov"><h2>Te desmayaste</h2><p style="color:var(--dim);max-width:460px">Lucía te arrastró de vuelta al refugio. Conservas lo que llevabas.</p><button class="btn" id="revive">Levantarse</button></div>
 <div id="win" class="ov"><h2>A bordo del Gaviota</h2><p style="color:var(--dim);max-width:540px">Escapaste de la isla y sobreviviste a Puerto Alba. Con la antena destruida, el Gaviota zarpa con los últimos sobrevivientes de la ciudad rumbo al mar abierto… pero la nave nodriza sigue en el cielo. Continuará.</p><table id="wstats"></table><button class="btn" id="again">Jugar de nuevo</button></div>
 

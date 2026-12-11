@@ -330,7 +330,7 @@ plant(30, [0, 1], (x, z, h) => {
   mesh(gBush, M(0x2f6b32), 0, 0, 0, g).scale.set(1.2, .8, 1.2); addCol(x, z, .85);
   const ber = new THREE.Group(); g.add(ber); for (let k = 0; k < 9; k++) { const a = rand(0, 6.28), e = rand(-.2, .5); mesh(gBerry, B(0xd8324a), Math.cos(a) * .85, e * .7, Math.sin(a) * .85, ber); }
   const b = { ber, regrow: 0 }; bushes.push(b);
-  ints.push({ pos: new V3(x, g.position.y, z), r: 3, obj: g, on: () => b.ber.visible, label: () => 'Recoger bayas', act: () => { b.ber.visible = false; b.regrow = 50; give('berries', 2); sfx.pick(); } });
+  ints.push({ pos: new V3(x, g.position.y, z), r: 3, obj: g, on: () => b.ber.visible, label: () => 'Recoger bayas', act: () => { b.ber.visible = false; b.regrow = 50; give('berries', 2); if (Math.random() < .6) give(Math.random() < .5 ? 'seedcorn' : 'seedcarrot', 1); sfx.pick(); } });
 }, 9);
 const gStem = new THREE.CylinderGeometry(.05, .07, .25, 5), gCap = new THREE.SphereGeometry(.17, 7, 4, 0, 6.3, 0, 1.6), mushrooms = [];
 plant(40, [0, 1, 3], (x, z, h) => {
@@ -647,7 +647,7 @@ let caveBusy = false;
 function setCaveVis(cv) { for (const k of caveList) k.objs.forEach(o => o.visible = k === cv && !(o.userData.block && !o.userData.block.on)); }
 function fadeJump(fn) { const f = $('fade'); f.style.transition = 'opacity .35s'; f.style.opacity = 1; setTimeout(() => { fn(); f.style.transition = 'opacity .7s'; f.style.opacity = 0; }, 380); }
 function enterCave(cv) {
-  if (caveBusy) return; caveBusy = true;
+  if (caveBusy) return; dismount(true); caveBusy = true;
   fadeJump(() => {
     caveBusy = false; P.cave = cv; setCaveVis(cv); P.pos.copy(cv.spawn); P.vy = 0; P.yaw = Math.atan2(-(cv.c.x - cv.spawn.x), -(cv.c.z - cv.spawn.z)); P.pitch = 0;
     caveLight.position.set(cv.c.x, cv.c.y + 7, cv.c.z); caveLight.color.set(cv.def.light); hudDirty = true; tone(200, .5, 'sine', .08, 110);
@@ -742,7 +742,7 @@ const _a = new V3(), _b = new V3(), _v = new V3(), _d = new V3(), _tmp = new V3(
 
 // ---------- Jugador e inventario ----------
 const P = { pos: new V3(C.x + 2, 0, C.z + 15), yaw: Math.PI * .1, pitch: 0, vy: 0, ground: true, hp: 100, food: 85, sta: 100, bob: 0, zone: 0 };
-const inv = { meat: 0, cooked: 0, stew: 0, wood: 0, stone: 0, fiber: 0, rope: 0, feather: 0, coal: 0, iron: 0, ingot: 0, copper: 0, gold: 0, crystal: 0, scrap: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, arrow: 0, emp: 0, axe: 0, spear: 0, machete: 0, pick: 0, ironpick: 0, bow: 0, sword: 0, lamp: 0, vest: 0, coat: 0, armor: 0, copperarmor: 0, canteen: 0, boots: 0, helmet: 0, amulet: 0, fang: 0, medkit: 0, fuel: 0, battery: 0 };
+const inv = { meat: 0, cooked: 0, stew: 0, wood: 0, stone: 0, fiber: 0, rope: 0, feather: 0, coal: 0, iron: 0, ingot: 0, copper: 0, gold: 0, crystal: 0, scrap: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, arrow: 0, emp: 0, axe: 0, spear: 0, machete: 0, pick: 0, ironpick: 0, bow: 0, sword: 0, lamp: 0, vest: 0, coat: 0, armor: 0, copperarmor: 0, canteen: 0, boots: 0, helmet: 0, amulet: 0, fang: 0, medkit: 0, fuel: 0, battery: 0, seedcorn: 0, seedcarrot: 0, sapling: 0, corn: 0, carrot: 0, roastcorn: 0, soup: 0, saddle: 0 };
 const eq = { weapon: null, body: null, acc: null };
 const stats = { kills: 0, trees: 0, side: 0, t0: 0, day: 1, hunt: 0, boars: 0, ores: 0, ingots: 0, yield: 0, raidK: 0, ambK: 0 };
 const flags = {};
@@ -775,7 +775,12 @@ const ITEMS = {
   amulet: { n: 'Amuleto de la Marea', t: 'acc', d: 'Regalo de Yara. Te curas el doble de rápido.' }, fang: { n: 'Colmillo del alfa', t: 'acc', d: 'Tus golpes hacen un 25 % más de daño.' },
   stew: { n: 'Guiso de hongos', t: 'food', d: '+55 hambre, +15 salud', food: 55, hp: 15 },
   medkit: { n: 'Botiquín', t: 'quest', d: 'De la farmacia. Para la capitana Vega.' }, fuel: { n: 'Bidón de combustible', t: 'quest', d: 'Para el motor del barco Gaviota.' },
-  battery: { n: 'Batería de auto', t: 'quest', d: 'Para arrancar el barco de Leo.' }
+  battery: { n: 'Batería de auto', t: 'quest', d: 'Para arrancar el barco de Leo.' },
+  seedcorn: { n: 'Semillas de maíz', t: 'mat', d: 'Siémbralas en un huerto (E).' }, seedcarrot: { n: 'Semillas de zanahoria', t: 'mat', d: 'Siémbralas en un huerto (E).' },
+  sapling: { n: 'Brote de árbol', t: 'mat', d: 'Sale al talar árboles. Plántalo desde Fabricar (C).' },
+  corn: { n: 'Maíz', t: 'food', d: '+14 hambre. Asado es mejor.', food: 14 }, carrot: { n: 'Zanahoria', t: 'food', d: '+16 hambre, +3 salud. A los caballos les encanta.', food: 16, hp: 3 },
+  roastcorn: { n: 'Maíz asado', t: 'food', d: '+30 hambre, +6 salud', food: 30, hp: 6 }, soup: { n: 'Sopa de verduras', t: 'food', d: '+50 hambre, +14 salud', food: 50, hp: 14 },
+  saddle: { n: 'Montura', t: 'tool', d: 'Para montar tu caballo (H).' }
 };
 const WEAP = { hand: { n: 'Manos', dmg: 8, reach: 2.1, cd: .45, chop: 0 }, axe: { n: 'Hacha', dmg: 18, reach: 2.7, cd: .55, chop: 1 }, spear: { n: 'Lanza', dmg: 32, reach: 3.7, cd: .65, chop: 0 }, machete: { n: 'Plasma', dmg: 50, reach: 3, cd: .45, chop: 2 },
   pick: { n: 'Pico', dmg: 12, reach: 2.7, cd: .5, chop: 0, mine: 1 }, ironpick: { n: 'Pico', dmg: 16, reach: 2.7, cd: .45, chop: 0, mine: 2 }, bow: { n: 'Arco', dmg: 30, reach: 2, cd: .7, chop: 0, bow: true }, sword: { n: 'Espada', dmg: 40, reach: 2.9, cd: .4, chop: 0 } };
@@ -1190,6 +1195,9 @@ function makeAnimal(kind, x, z) {
     if (her) { mesh(new THREE.BoxGeometry(.05, .5, .05), bm, 0, L + .4, .18, g).rotation.x = .25; mesh(new THREE.SphereGeometry(.07, 6, 5), bm, 0, L + .66, .25, g); mesh(new THREE.ConeGeometry(.025, .3, 4), M(0xd8a020), 0, L + .64, .42, g).rotation.x = Math.PI / 2; }
     else { mesh(new THREE.SphereGeometry(.1, 7, 5), M(0x2a6a3a), 0, L + .3, .18, g); mesh(new THREE.BoxGeometry(.07, .03, .1), M(0xe0a020), 0, L + .28, .3, g); }
     a = her ? { hp: 10, h: .9, rr: .45, walk: .8, run: 7, meat: 1, feather: 2, n: 'Garza', shy: 10 } : { hp: 6, h: .3, rr: .4, walk: .9, run: 6, meat: 1, feather: 2, n: 'Pato', shy: 7 };
+  } else if (kind === 'horse') {
+    const ci = horseCi >= 0 ? horseCi : Math.random() * HORSE_COL.length | 0; horseCi = -1; const hb = buildHorse(g, legs, ci);
+    a = { hp: 60, h: 1.3, rr: .9, walk: 1.5, run: 10, meat: 4, hide: 2, n: 'Caballo', ci, saddleG: hb.saddle };
   } else {
     const bat = kind === 'bat', par = kind === 'parrot';
     const bc = bat ? 0x1a1a1e : par ? [0xd8322a, 0x2a7ad8, 0x2aa84a][Math.random() * 3 | 0] : 0xf2f2ee, wc = bat ? 0x2a2a30 : par ? 0xe8c030 : 0xdedede;
@@ -1198,11 +1206,12 @@ function makeAnimal(kind, x, z) {
     a = { hp: 999, h: 0, rr: 0, fly: true, n: bat ? 'Murciélago' : par ? 'Loro' : 'Gaviota', cx: x, cz: z, rad: rand(12, 30), alt: rand(14, 24), ph: rand(0, 6.28), spd: rand(.25, .45) * (Math.random() < .5 ? -1 : 1), flap: bat ? 22 : 9 };
   }
   g.position.set(x, H(x, z), z); scene.add(g);
-  Object.assign(a, { kind, g, legs, t: rand(0, 9), tx: x, tz: z, wait: rand(0, 3), flee: 0, charge: 0, cd: 0, dead: 0 }); animals.push(a); return a;
+  Object.assign(a, { kind, g, legs, t: rand(0, 9), tx: x, tz: z, wait: rand(0, 3), flee: 0, charge: 0, cd: 0, dead: 0 }); animals.push(a); if (kind === 'horse') addHorseInt(a); return a;
 }
+let horseCi = -1;
 const shore = h => h > SEA + .1 && h < SEA + 1.2;
 const FAUNA = [['boar', [0, 1], 12], ['rabbit', [0], 10], ['deer', [0], 9], ['wolf', [0], 3], ['wolf', [4], 6], ['bear', [4], 3], ['crab', [0, 1, 2, 3], 12, shore], ['turtle', [0, 1, 2], 6, shore],
-  ['goat', [4], 8], ['lizard', [2], 8], ['scorpion', [2], 7], ['monkey', [1], 10], ['snake', [1, 3], 9], ['duck', [0, 1], 8, h => h > SEA + .2 && h < SEA + 2.6], ['heron', [3], 7, h => h > SEA - .5]];
+  ['goat', [4], 8], ['lizard', [2], 8], ['scorpion', [2], 7], ['monkey', [1], 10], ['snake', [1, 3], 9], ['duck', [0, 1], 8, h => h > SEA + .2 && h < SEA + 2.6], ['heron', [3], 7, h => h > SEA - .5], ['horse', [0], 5], ['horse', [2], 3]];
 function populate() {
   FAUNA.forEach(([k, zs, n, cond], fi) => { for (let i = animals.filter(a => a.fi === fi && !a.dead).length; i < n; i++) { const s = spot(zs, 14, cond || (h => h > SEA + 1.2)); if (s && (state === 'menu' || Math.hypot(s[0] - P.pos.x, s[1] - P.pos.z) > 25)) makeAnimal(k, s[0], s[1]).fi = fi; } });
 }
@@ -1211,6 +1220,7 @@ for (let i = 0; i < 8; i++) { const p = makeAnimal('parrot', 100 + rand(-25, 25)
 for (const cv of caveList) for (let i = 0; i < 4; i++) { const b = makeAnimal('bat', cv.c.x + rand(-4, 4), cv.c.z + rand(-4, 4)); b.alt = cv.c.y + rand(4, 6.5); b.rad = rand(3, 8); b.spd = rand(.8, 1.4) * (Math.random() < .5 ? -1 : 1); }
 let alphaWolf = null;
 function hitAnimal(a, d) {
+  if (a.tame) return;
   a.hp -= d; sfx.hit(); _a.copy(a.g.position).setY(a.g.position.y + a.h); burst(_a, 0xb02a2a, 6, 2, .07);
   if (a.hp <= 0 && !a.dead) {
     a.dead = 1; stats.hunt++; if (a.kind === 'boar') stats.boars++; give('meat', a.meat); if (a.hide) give('hide', a.hide); if (a.feather) give('feather', a.feather); toast(`Cazaste: ${a.n}`);
@@ -1227,6 +1237,7 @@ function updAnimals(dt, t) {
     const a = animals[i], g = a.g; a.t += dt;
     if (a.fly) { if (state !== 'menu') { g.visible = Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 160; if (!g.visible) continue; } a.ph += a.spd * dt; g.position.set(a.cx + Math.cos(a.ph) * a.rad, a.alt + Math.sin(t + a.ph) * (a.kind === 'bat' ? .6 : 1.5), a.cz + Math.sin(a.ph) * a.rad); g.rotation.y = -a.ph + (a.spd > 0 ? 0 : Math.PI); g.rotation.z = a.spd > 0 ? -.3 : .3; const f = Math.sin(t * a.flap + a.ph) * .5; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; continue; }
     if (a.dead) { a.dead -= dt; g.rotation.z = Math.min(1.5, g.rotation.z + dt * 4); if (a.dead <= 0) { scene.remove(g); animals.splice(i, 1); } continue; }
+    if (a.tame && horseAI(a, dt)) continue;
     const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
     g.visible = state === 'menu' || d < 120; if (d > 120) continue;
     if (a.shy && d < a.shy && state !== 'menu') a.flee = Math.max(a.flee, 2);
@@ -1248,6 +1259,164 @@ function updAnimals(dt, t) {
     const sw = sp ? Math.sin(a.t * (6 + sp * 2)) * .7 : 0; a.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw);
     if (a.segs) a.segs.forEach((sg, k) => sg.position.x = Math.sin(a.t * 8 - k * .9) * .07 * (sp ? 1.6 : .4));
   }
+}
+
+// ---------- Granja: huertos, árboles plantados y caballos ----------
+const plots = [], saplings = [], planted = [];
+const gSoil = new THREE.BoxGeometry(2.4, .2, 2.4), mSoil = M(0x4a3020), mWet = M(0x3a2418), gPlank = new THREE.BoxGeometry(2.6, .18, .12);
+const gStalk = new THREE.CylinderGeometry(.03, .045, 1, 5); gStalk.translate(0, .5, 0);
+const gCob = new THREE.CylinderGeometry(.06, .05, .26, 6), gTuft = new THREE.ConeGeometry(.13, .45, 5); gTuft.translate(0, .22, 0);
+const gCarrot = new THREE.ConeGeometry(.07, .22, 6); gCarrot.rotateX(Math.PI);
+const CROP = { corn: { n: 'maíz', seed: 'seedcorn', t: 150, give: 'corn' }, carrot: { n: 'zanahorias', seed: 'seedcarrot', t: 120, give: 'carrot' } };
+function makePlot(x, z, rot) {
+  const g = new THREE.Group(); g.position.set(x, baseH(x, z), z); g.rotation.y = rot; scene.add(g);
+  const soil = mesh(gSoil, mSoil, 0, .1, 0, g);
+  for (const [px, pz, ry] of [[0, -1.25, 0], [0, 1.25, 0], [-1.25, 0, Math.PI / 2], [1.25, 0, Math.PI / 2]]) mesh(gPlank, mStump, px, .14, pz, g).rotation.y = ry;
+  for (let i = -1; i <= 1; i++) mesh(new THREE.BoxGeometry(2.2, .06, .16), mWet, 0, .22, i * .7, g);
+  const crops = new THREE.Group(); crops.position.y = .2; g.add(crops);
+  const p = { g, soil, crops, x, z, rot, crop: null, grow: 0, parts: [] }; plots.push(p); addStep(x, z, 1.3, g.position.y + .25);
+  ints.push({ pos: new V3(x, g.position.y + .4, z), r: 4.5, on: () => !P.ride && !p.dead, label: () => plotLabel(p), act: () => plotAct(p) });
+  return p;
+}
+function plotLabel(p) {
+  if (!p.crop) return inv.seedcorn || inv.seedcarrot ? `Sembrar ${inv.seedcorn >= inv.seedcarrot ? 'maíz' : 'zanahorias'}` : 'Huerto vacío (necesitas semillas)';
+  return p.grow >= 1 ? `Cosechar ${CROP[p.crop].n}` : `${CROP[p.crop].n[0].toUpperCase() + CROP[p.crop].n.slice(1)} creciendo · ${Math.floor(p.grow * 100)} %`;
+}
+function plotAct(p) {
+  if (!p.crop) {
+    const k = inv.seedcorn >= inv.seedcarrot ? 'corn' : 'carrot'; if (!inv[CROP[k].seed]) { toast('Consigue semillas: salen de los arbustos de bayas'); return; }
+    inv[CROP[k].seed]--; plantCrop(p, k, 0); sfx.pick(); toast(`Sembraste ${CROP[k].n}. Vuelve cuando crezcan.`); hudDirty = true; return;
+  }
+  if (p.grow < 1) { toast('Todavía no está listo. Con lluvia crece más rápido.'); return; }
+  const k = p.crop; give(CROP[k].give, 3); give(CROP[k].seed, Math.random() < .5 ? 2 : 1); stats.harvest = (stats.harvest || 0) + 1; sfx.pick();
+  p.crop = null; p.grow = 0; p.crops.clear(); p.parts = []; hudDirty = true;
+}
+function plantCrop(p, k, grow) {
+  p.crop = k; p.grow = grow; p.crops.clear(); p.parts = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const c = new THREE.Group(); c.position.set(j * .7 + rand(-.08, .08), 0, i * .7 + rand(-.08, .08)); c.rotation.y = rand(0, 6.28); p.crops.add(c);
+    if (k === 'corn') { mesh(gStalk, leafCols[1], 0, 0, 0, c).scale.y = 1.5; for (const s of [-1, 1]) { const l = mesh(gLeaf, leafCols[2], 0, .5 + s * .2, 0, c); l.scale.set(.35, 1, .35); l.rotation.set(.9, s > 0 ? 0 : Math.PI, 0); } c.userData.fruit = mesh(gCob, M(0xf2c230), .08, 1.1, 0, c); c.userData.fruit.rotation.z = .3; }
+    else { for (let k2 = 0; k2 < 3; k2++) mesh(gTuft, leafCols[k2], rand(-.05, .05), 0, rand(-.05, .05), c).rotation.z = rand(-.3, .3); c.userData.fruit = mesh(gCarrot, M(0xe8742a), 0, .02, 0, c); }
+    p.parts.push(c);
+  }
+  growVis(p);
+}
+function growVis(p) { const s = .15 + .85 * Math.min(1, p.grow); for (const c of p.parts) { c.scale.setScalar(s); c.userData.fruit.visible = p.grow >= 1; } }
+function placePlot() {
+  if (P.cave || cityG.visible) { toast('Aquí no se puede cultivar'); return false; }
+  const [x, z] = frontSpot(3); if (H(x, z) < SEA + .6) { toast('No se puede cultivar en el agua'); return false; }
+  makePlot(x, z, P.yaw); toast('Huerto listo. Mírala y pulsa E para sembrar.'); return true;
+}
+// Árboles plantados
+const gSap = new THREE.CylinderGeometry(.03, .05, .7, 5); gSap.translate(0, .35, 0);
+function treeType(x, z, h) { const zi = zoneAt(x, z); return zi === 1 ? (h < SEA + 2.4 ? 'palm' : 'jungle') : zi === 2 ? 'palm' : zi === 3 ? 'dead' : zi === 4 ? 'snowpine' : Math.random() < .6 ? 'pine' : 'round'; }
+function makeSapling(x, z, grow, type) {
+  const h = H(x, z), g = new THREE.Group(); g.position.set(x, h, z); scene.add(g);
+  mesh(gSap, mTrunk, 0, 0, 0, g); mesh(gRound, leafCols[1], 0, -.25, 0, g).scale.setScalar(.25);
+  const s = { g, x, z, grow, type: type || treeType(x, z, h) }; saplings.push(s); return s;
+}
+function placeSapling() {
+  if (P.cave || cityG.visible) { toast('Aquí no se puede plantar'); return false; }
+  const [x, z] = frontSpot(2.5), h = H(x, z); if (h < SEA + .4) { toast('No se puede plantar en el agua'); return false; }
+  makeSapling(x, z, 0); stats.planted = (stats.planted || 0) + 1; toast('Plantaste un árbol. Crecerá en unos minutos.'); return true;
+}
+function growTree(s) {
+  scene.remove(s.g); const t = makeTree(s.x, s.z, s.type); t.planted = true; planted.push([Math.round(s.x * 10) / 10, Math.round(s.z * 10) / 10, s.type]);
+  const full = t.inner.scale.x; t.inner.scale.setScalar(full * .3); t.growK = 0; t.growFull = full; growing.push(t);
+}
+const growing = [];
+function updFarm(dt) {
+  if (state !== 'play') return;
+  const wet = (P.zone === 1 || storm.on) ? 1.6 : 1;
+  for (const p of plots) if (p.crop && p.grow < 1) { const was = p.grow; p.grow = Math.min(1, p.grow + dt / CROP[p.crop].t * wet); if (Math.floor(was * 20) !== Math.floor(p.grow * 20) || p.grow >= 1) growVis(p); if (p.grow >= 1 && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 60) toast(`¡El ${CROP[p.crop].n === 'maíz' ? 'maíz' : 'huerto de zanahorias'} está listo para cosechar!`); }
+  for (let i = saplings.length - 1; i >= 0; i--) { const s = saplings[i]; s.grow += dt / 140 * wet; s.g.scale.setScalar(1 + s.grow * 1.6); if (s.grow >= 1) { saplings.splice(i, 1); growTree(s); } }
+  for (let i = growing.length - 1; i >= 0; i--) { const t = growing[i]; t.growK = Math.min(1, t.growK + dt / 3); t.inner.scale.setScalar(t.growFull * (.3 + .7 * t.growK)); if (t.growK >= 1) growing.splice(i, 1); }
+}
+// Caballos: se doman dándoles de comer y se montan con una montura
+const HORSE_COL = [[0x7a4a28, 0x2a1a10], [0x2a2420, 0x111111], [0xe8e2d6, 0xb8b0a0], [0xa0602a, 0xe8d8b0], [0x5a3a22, 0xe8e2d6]];
+const HNAMES = ['Trueno', 'Canela', 'Lucero', 'Tormenta', 'Bruma', 'Ceniza'];
+let horse = null;
+function buildHorse(g, legs, ci) {
+  const [bc, mc] = HORSE_COL[ci], m = M(bc, { noTex: true }), mm = M(mc, { noTex: true }), dk = M(new THREE.Color(bc).multiplyScalar(.6).getHex(), { noTex: true }), hoof = M(0x2a2420, { noTex: true }), L = .95;
+  quadLegs(g, m, .19, .58, L, legs, 1.35);
+  mesh(new THREE.BoxGeometry(.56, .56, 1.65), m, 0, L + .25, 0, g);
+  mesh(new THREE.BoxGeometry(.5, .5, .3), m, 0, L + .27, .78, g); mesh(new THREE.BoxGeometry(.52, .5, .3), m, 0, L + .27, -.75, g);
+  const nk = new THREE.Group(); nk.position.set(0, L + .4, .74); nk.rotation.x = .75; g.add(nk);
+  mesh(new THREE.BoxGeometry(.26, .74, .34), m, 0, .35, 0, nk); mesh(new THREE.BoxGeometry(.08, .74, .18), mm, 0, .38, -.14, nk);
+  const hd = new THREE.Group(); hd.position.set(0, L + .92, 1.36); hd.rotation.x = .55; g.add(hd);
+  mesh(new THREE.BoxGeometry(.25, .27, .6), m, 0, 0, 0, hd); mesh(new THREE.BoxGeometry(.21, .2, .18), dk, 0, -.03, .34, hd);
+  for (const s of [-1, 1]) { mesh(new THREE.ConeGeometry(.045, .15, 4), m, s * .08, .2, -.2, hd); mesh(new THREE.BoxGeometry(.03, .05, .05), B(0x111111), s * .13, .05, -.02, hd); mesh(new THREE.BoxGeometry(.02, .04, .04), B(0x111111), s * .07, -.06, .43, hd); }
+  const tail = mesh(new THREE.BoxGeometry(.12, .8, .12), mm, 0, L + .05, -.95, g); tail.rotation.x = -.35;
+  for (const l of legs) mesh(new THREE.BoxGeometry(.13, .1, .15), hoof, 0, -.33, 0, l);
+  const saddle = new THREE.Group(); saddle.visible = false; g.add(saddle);
+  mesh(new THREE.BoxGeometry(.64, .1, .66), M(0x5a2e1a), 0, L + .56, -.08, saddle); mesh(new THREE.BoxGeometry(.3, .16, .12), M(0x4a2414), 0, L + .66, .2, saddle);
+  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.04, .42, .08), M(0x3a2010), s * .32, L + .33, -.08, saddle);
+  return { saddle };
+}
+function addHorseInt(a) {
+  ints.push({ pos: new V3(), r: 3.4, horse: a, on: () => !a.dead && !P.ride && a.g.visible, label: () => horseLabel(a), act: () => horseAct(a) });
+}
+const feedVal = () => inv.carrot ? ['carrot', 2] : inv.corn ? ['corn', 1.5] : inv.berries ? ['berries', 1] : null;
+function horseLabel(a) {
+  if (a.tame) return inv.saddle ? `Montar a ${a.name} (H)` : `${a.name}: fabrica una montura para montarlo`;
+  if (horse && !horse.dead) return 'Ya tienes un caballo';
+  const f = feedVal(); return f ? `Darle ${ITEMS[f[0]].n.toLowerCase()} (domar ${Math.min(99, Math.floor((a.trust || 0) / 4 * 100))} %)` : 'Caballo salvaje: dale bayas, maíz o zanahorias';
+}
+function horseAct(a) {
+  if (a.tame) { mountHorse(a); return; }
+  if (horse && !horse.dead) { toast('Ya tienes un caballo'); return; }
+  const f = feedVal(); if (!f) { toast('Los caballos comen bayas, maíz y zanahorias'); return; }
+  inv[f[0]]--; hudDirty = true; a.trust = (a.trust || 0) + f[1]; a.flee = 0; a.wait = 3; a.tx = a.g.position.x; a.tz = a.g.position.z; sfx.eat();
+  burst(_tmp.copy(a.g.position).setY(a.g.position.y + 1.6), 0xff7fa0, 5, 1.2, .08);
+  if (a.trust >= 4) tameHorse(a, HNAMES[Math.random() * HNAMES.length | 0]);
+  else toast(`El caballo come de tu mano… (${Math.floor(a.trust / 4 * 100)} %)`);
+}
+function tameHorse(a, name, quiet) {
+  a.tame = true; a.name = name; a.n = name; a.shy = 0; horse = a; flags.horse = true;
+  const t = label(name, '#ffd08a', 2.2); t.position.y = 2.6; a.g.add(t); a.nameTag = t;
+  if (a.saddleG) a.saddleG.visible = !!inv.saddle;
+  if (!quiet) { toast(`¡${name} confía en ti! Ahora es tu caballo. Con una montura puedes montarlo (H).`); sfx.done(); } hudDirty = true;
+}
+function mountHorse(a) {
+  if (!inv.saddle) { toast('Necesitas una montura: fabrícala con C (cuero y cuerda)'); return; }
+  if (P.cave || cityG.visible) return;
+  P.ride = a; a.saddleG.visible = true; a.call = false; P.pos.x = a.g.position.x; P.pos.z = a.g.position.z; P.yaw = a.g.rotation.y + Math.PI; toast(`Montaste a ${a.name}. Shift: galopar · H: bajar`);
+}
+function dismount(quiet) {
+  const a = P.ride; if (!a) return; P.ride = null; const sx = Math.cos(P.yaw), sz = -Math.sin(P.yaw);
+  for (const d of [1.4, -1.4]) { const nx = P.pos.x + sx * d, nz = P.pos.z + sz * d; if (H(nx, nz) > SEA - .5) { P.pos.x = nx; P.pos.z = nz; break; } }
+  a.tx = a.g.position.x; a.tz = a.g.position.z; a.home = a.g.position.clone(); if (!quiet) toast(`Bajaste de ${a.name}`);
+}
+function horseKey() {
+  if (P.ride) { dismount(); return; }
+  if (!horse || horse.dead) { toast('No tienes caballo. Doma uno salvaje dándole de comer.'); return; }
+  if (P.cave || cityG.visible) { toast(`${horse.name} se quedó en la isla`); return; }
+  const d = horse.g.position.distanceTo(P.pos);
+  if (d < 4.5) { mountHorse(horse); return; }
+  horse.call = true; horse.g.visible = true; toast(`Silbaste… ${horse.name} viene galopando`); tone(1400, .12, 'sine', .05, 1900); setTimeout(() => tone(1700, .15, 'sine', .05, 2300), 140);
+}
+// devuelve true si el caballo domado ya fue movido este cuadro
+function horseAI(a, dt) {
+  if (!a.tame) return false;
+  if (a.saddleG) a.saddleG.visible = !!inv.saddle || P.ride === a;
+  if (P.ride === a) {
+    const g = a.g; g.position.set(P.pos.x, P.pos.y, P.pos.z); g.rotation.y = P.yaw + Math.PI; g.visible = true;
+    a.t += dt; const sp = a.rideSp || 0, sw = sp ? Math.sin(a.t * (5 + sp * .9)) * .8 : 0; a.legs.forEach((l, k) => l.rotation.x = (k === 0 || k === 3) ? sw : -sw);
+    return true;
+  }
+  if (a.call) {
+    const g = a.g, dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz);
+    if (d > 150) { const k = (d - 140) / d; g.position.x += dx * k; g.position.z += dz * k; }
+    if (d < 3) { a.call = false; a.tx = g.position.x; a.tz = g.position.z; a.wait = 5; return false; }
+    const sp = 12, nx = g.position.x + dx / d * sp * dt, nz = g.position.z + dz / d * sp * dt;
+    if (H(nx, nz) > SEA - .4) { g.position.x = nx; g.position.z = nz; } else { g.position.x += dx / d * sp * dt * .5; g.position.z += dz / d * sp * dt * .5; }
+    g.position.y = H(g.position.x, g.position.z); g.rotation.y = Math.atan2(dx, dz); g.visible = true; a.t += dt;
+    const sw = Math.sin(a.t * 15) * .8; a.legs.forEach((l, k) => l.rotation.x = (k === 0 || k === 3) ? sw : -sw);
+    return true;
+  }
+  a.flee = 0; a.charge = 0; const h = a.home || a.g.position;
+  if (Math.hypot(a.tx - h.x, a.tz - h.z) > 8) { a.tx = h.x; a.tz = h.z; }
+  return false;
 }
 
 // ---------- Entrada ----------
@@ -1301,6 +1470,7 @@ addEventListener('keydown', e => {
     case 'KeyL': if (eq.acc === 'lamp') { lampOn = !lampOn; tone(1200, .05, 'square', .04); } else toast(inv.lamp ? 'Equipa la linterna en el inventario (I)' : 'No tienes linterna'); break;
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': equip(HOT()[+e.code.slice(5) - 1]); break;
     case 'KeyG': useEMP(); break;
+    case 'KeyH': horseKey(); break;
   }
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -1322,7 +1492,7 @@ function consume(id) {
   inv[id]--; if (it.food) P.food = Math.min(100, P.food + it.food); if (it.hp) P.hp = clamp(P.hp + it.hp, 1, 100);
   sfx.eat(); toast(`${it.t === 'med' ? 'Usaste' : 'Comiste'}: ${it.n}`); hudDirty = true;
 }
-function eatBest() { const f = ['stew', 'cooked', 'berries', 'tuna', 'mush', 'ration', 'meat'].find(k => inv[k] > 0); if (f) consume(f); else toast('No tienes comida. Busca bayas, hongos o caza.'); }
+function eatBest() { const f = ['stew', 'soup', 'cooked', 'roastcorn', 'carrot', 'corn', 'berries', 'tuna', 'mush', 'ration', 'meat'].find(k => inv[k] > 0); if (f) consume(f); else toast('No tienes comida. Busca bayas, hongos o caza.'); }
 const nearFire = () => (fire.visible && fire.position.distanceTo(P.pos) < 5) || (cityG.visible && campFire.position.distanceTo(P.pos) < 5);
 const RECIPES = [
   { id: 'fire', c: 'Campamento', n: 'Fogata', d: 'Calienta, cura, funde metal y ahuyenta a los robots.', need: { wood: 5, stone: 3 }, unlock: () => reached('fire'), done: () => fire.visible, make: placeFire },
@@ -1341,13 +1511,18 @@ const RECIPES = [
   { id: 'cook', c: 'Comida y medicina', n: 'Carne asada', d: 'Asa 1 carne cruda junto a la fogata.', need: { meat: 1 }, unlock: () => true, near: nearFire, make: () => give('cooked', 1) },
   { id: 'stew', c: 'Comida y medicina', n: 'Guiso de hongos', d: 'Carne y hongos junto a la fogata. +55 hambre, +15 salud.', need: { meat: 1, mush: 2 }, unlock: () => true, near: nearFire, make: () => give('stew', 1) },
   { id: 'bandage', c: 'Comida y medicina', n: 'Venda', d: '+40 salud. Hecha con 3 fibras.', need: { fiber: 3 }, unlock: () => true, make: () => give('bandage', 1) },
+  { id: 'roastcorn', c: 'Comida y medicina', n: 'Maíz asado', d: 'Asa 1 maíz junto a la fogata. +30 hambre, +6 salud.', need: { corn: 1 }, unlock: () => true, near: nearFire, make: () => give('roastcorn', 1) },
+  { id: 'soup', c: 'Comida y medicina', n: 'Sopa de verduras', d: 'Zanahorias y maíz junto a la fogata. +50 hambre, +14 salud.', need: { carrot: 2, corn: 1 }, unlock: () => true, near: nearFire, make: () => give('soup', 1) },
+  { id: 'plot', c: 'Granja y caballos', n: 'Huerto', d: 'Un cantero para sembrar maíz o zanahorias (las semillas salen de los arbustos de bayas). Hasta 8.', need: { wood: 4, stone: 2 }, unlock: () => true, done: () => plots.filter(p => !p.dead).length >= 8, make: placePlot },
+  { id: 'tree', c: 'Granja y caballos', n: 'Plantar árbol', d: 'Planta un brote frente a ti. Crece en unos minutos y luego se puede talar.', need: { sapling: 1 }, unlock: () => true, make: placeSapling },
+  { id: 'saddle', c: 'Granja y caballos', n: 'Montura', d: 'Para montar un caballo domado (dale de comer a uno salvaje). Tecla H: montar, bajar o silbar.', need: { hide: 2, rope: 2, wood: 1 }, unlock: () => true, done: () => inv.saddle > 0, make: () => give('saddle', 1) },
   { id: 'salve', c: 'Comida y medicina', n: 'Ungüento de hongos', d: '+30 salud al usarlo.', need: { mush: 3 }, unlock: () => true, make: () => give('salve', 1) }
 ];
 const canPay = need => Object.keys(need).every(k => (inv[k] || 0) >= need[k]);
 function craft(id) {
   const r = RECIPES.find(r => r.id === id); if (!r || !r.unlock() || (r.done && r.done()) || !canPay(r.need)) return;
   if (r.near && !r.near()) { toast('Acércate a una fogata encendida'); return; }
-  for (const k in r.need) inv[k] -= r.need[k]; r.make(); sfx.craft(); toast(`Fabricaste: ${r.n}`); hudDirty = true;
+  for (const k in r.need) inv[k] -= r.need[k]; if (r.make() === false) { for (const k in r.need) inv[k] += r.need[k]; return; } sfx.craft(); toast(`Fabricaste: ${r.n}`); hudDirty = true;
 }
 function frontSpot(d) { let fx = P.pos.x - Math.sin(P.yaw) * d, fz = P.pos.z - Math.cos(P.yaw) * d; if (P.cave && !caveInside(P.cave, fx, fz, 1)) { fx = P.pos.x; fz = P.pos.z; } return [fx, fz]; }
 function placeFire() { const [fx, fz] = frontSpot(2.6); placeFireAt(fx, fz); flags.fire = true; }
@@ -1385,7 +1560,7 @@ function shoot() {
 function arrowHit(p) {
   const near = (c, r) => p.distanceToSquared(c) < r * r;
   for (const a of aliens) if (!a.dead && near(_tmp.copy(a.g.position).setY(a.g.position.y + 1.3 * a.sc), .95 * a.sc)) return ['alien', a];
-  for (const a of animals) if (!a.dead && !a.fly && near(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr + .25)) return ['animal', a];
+  for (const a of animals) if (!a.dead && !a.fly && !a.tame && near(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr + .25)) return ['animal', a];
   for (const w of tribals) if (w.st === 'hostile' && near(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6)) return ['tribal', w];
   for (const st of structs) if (!st.dead && st.on()) for (const q of st.pts) if (near(q, st.r + .2)) return ['struct', st];
   for (const e of eggs) if (!e.dead && nest.visible) { e.m.getWorldPosition(_tmp); if (near(_tmp, 1)) return ['egg', e]; }
@@ -1423,7 +1598,7 @@ function aimTarget(reach) {
   for (const a of aliens) if (!a.dead && !a.flee) test(_tmp.copy(a.g.position).setY(a.g.position.y + 1.3 * a.sc), .85 * a.sc, 'alien', a);
   for (const e of eggs) if (!e.dead && nest.visible) { e.m.getWorldPosition(_tmp); test(_tmp, 1, 'egg', e); }
   for (const k in GEN) { const G = GEN[k]; if (!G.dead) { test(_tmp.copy(G.pos).setY(G.pos.y + 1.5), 1.6, 'gen', G); test(_tmp.copy(G.pos).setY(G.pos.y + 4.5), 1.4, 'gen', G); } }
-  for (const a of animals) if (!a.dead && !a.fly && a.g.visible) test(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr, 'animal', a);
+  for (const a of animals) if (!a.dead && !a.fly && !a.tame && a.g.visible) test(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr, 'animal', a);
   for (const t of trees) if (t.fall < 0 && Math.abs(t.x - eye.x) < 6 && Math.abs(t.z - eye.z) < 6) test(_tmp.set(t.x, t.g.position.y + 1.3, t.z), .75, 'tree', t);
   for (const w of tribals) if (w.st === 'hostile' && w.g.visible) test(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6, 'tribal', w);
   for (const st of structs) if (!st.dead && st.on()) for (const p of st.pts) test(p, st.r, 'struct', st);
@@ -1457,7 +1632,7 @@ function applyHit(kind, o, dmg, w = WEAP.bow) {
   else if (tg.kind === 'tree') {
     const t = tg.o; if (!w.chop) { toast(inv.axe ? 'Equipa el hacha (tecla 2) para talar' : 'Necesitas un hacha para talar'); return; }
     t.hp -= w.chop; sfx.chop(); burst(_tmp.set(t.x, t.g.position.y + 1.2, t.z), 0xa57a4c, 6, 2.5, .09); t.inner.rotation.z = .04;
-    if (t.hp <= 0) { t.fall = 0; t.col.on = false; give('wood', t.wood); stats.trees++; mesh(new THREE.CylinderGeometry(.3, .36, .4, 6), mStump, t.x, t.g.position.y + .2, t.z, scene); addStep(t.x, t.z, .4, t.g.position.y + .4); }
+    if (t.hp <= 0) { t.fall = 0; t.col.on = false; give('wood', t.wood); if (Math.random() < .5) give('sapling', 1); stats.trees++; mesh(new THREE.CylinderGeometry(.3, .36, .4, 6), mStump, t.x, t.g.position.y + .2, t.z, scene); addStep(t.x, t.z, .4, t.g.position.y + .4); }
   }
 }
 for (const n of npcs) ints.push({ pos: n.position.clone(), npc: n, r: 3.2, on: () => n.visible, label: () => 'Hablar con ' + n.userData.name, act: () => talk(n) });
@@ -1918,6 +2093,14 @@ function climate(dt) {
 
 // ---------- HUD ----------
 const ICON = {
+  seedcorn: '<circle cx="11" cy="13" r="3" fill="#f2c230"/><circle cx="18" cy="11" r="3" fill="#e8b020"/><circle cx="15" cy="19" r="3" fill="#f2c230"/>',
+  seedcarrot: '<circle cx="11" cy="13" r="2.4" fill="#c88a4a"/><circle cx="18" cy="11" r="2.4" fill="#b87a3a"/><circle cx="15" cy="19" r="2.4" fill="#c88a4a"/><circle cx="21" cy="18" r="2" fill="#b87a3a"/>',
+  sapling: '<rect x="14" y="14" width="2.5" height="12" fill="#6b4a2e"/><ellipse cx="11" cy="12" rx="5" ry="3" fill="#4a9a3a"/><ellipse cx="19" cy="10" rx="5" ry="3" fill="#3b8a35"/>',
+  corn: '<ellipse cx="15" cy="15" rx="5" ry="10" fill="#f2c230"/><path d="M10 22 Q6 12 12 4 Q11 14 15 25z" fill="#4a9a3a"/>',
+  carrot: '<path d="M10 10 L20 10 L15 28z" fill="#e8742a"/><path d="M12 10 L10 3 M15 10 L15 2 M18 10 L21 3" stroke="#3b8a35" stroke-width="2.5"/>',
+  roastcorn: '<ellipse cx="15" cy="15" rx="5" ry="10" fill="#c88a20"/><circle cx="13" cy="11" r="1.4" fill="#6a3a10"/><circle cx="17" cy="17" r="1.4" fill="#6a3a10"/>',
+  soup: '<path d="M5 13 h20 a10 10 0 0 1 -20 0z" fill="#8a5a3a"/><ellipse cx="15" cy="13" rx="10" ry="3" fill="#e8742a"/><circle cx="12" cy="13" r="1.3" fill="#f2c230"/>',
+  saddle: '<path d="M6 14 Q15 6 24 14 L22 20 Q15 16 8 20z" fill="#7a3e1e"/><rect x="13" y="19" width="2.5" height="8" fill="#4a2414"/>',
   medkit: '<rect x="5" y="9" width="20" height="15" rx="2" fill="#f2f2ee"/><rect x="13" y="11" width="4" height="11" fill="#2ad06a"/><rect x="9.5" y="14.5" width="11" height="4" fill="#2ad06a"/><rect x="11" y="6" width="8" height="4" rx="1" fill="#b9c2c7"/>',
   fuel: '<rect x="7" y="8" width="16" height="19" rx="2" fill="#c0392b"/><rect x="17" y="4" width="4" height="5" fill="#333"/><rect x="10" y="12" width="10" height="2" fill="#e8a09a"/>',
   battery: '<rect x="5" y="10" width="20" height="14" rx="2" fill="#2b2f36"/><rect x="8" y="7" width="4" height="3" fill="#c0392b"/><rect x="18" y="7" width="4" height="3" fill="#888"/><path d="M15 12l-3 6h3l-1 5 4-7h-3l1-4z" fill="#ffd060"/>',
@@ -2106,6 +2289,8 @@ function drawMap() {
   const places = [[reached('nico'), VILLAGE.x, VILLAGE.z, 'Aldea de la Marea'], [shelter.visible, shelter.position.x, shelter.position.z, 'Refugio'], [ramon.visible, -58, -6, 'Cabaña'], [unlocked.selva, RUINS.x, RUINS.z, 'Ruinas'], [unlocked.desierto, DRONE.x, DRONE.z, 'Dron caído'], [unlocked.montanas, PEAK.x, PEAK.z, 'Cumbre'], [unlocked.pantano, LAB.x, LAB.z, 'Laboratorio'], [reached('beacon'), BEACON.x, BEACON.z, 'Colina']];
   for (const cv of caveList) { if (!unlocked[ZONES[cv.def.zone].id]) continue; const [a, b] = W(cv.ent.x, cv.ent.z); x.fillStyle = '#6a4a2a'; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.beginPath(); x.arc(a, b + 3 * f, 7 * f, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.fillRect(a - 2.5 * f, b - 1 * f, 5 * f, 4 * f); txt(cv.n, a, b + 20 * f, '#e8c89a', 12); }
   for (const [ok, px, pz, n] of places) if (ok) { const [a, b] = W(px, pz); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
+  for (const p of plots) if (!p.dead) { const [a, b] = W(p.x, p.z); x.fillStyle = p.grow >= 1 && p.crop ? '#f2c230' : '#6fae4a'; x.fillRect(a - 3.5 * f, b - 3.5 * f, 7 * f, 7 * f); }
+  if (horse && !horse.dead) { const [a, b] = W(horse.g.position.x, horse.g.position.z); x.fillStyle = '#ffd08a'; x.beginPath(); x.arc(a, b, 5 * f, 0, 7); x.fill(); txt(horse.name, a, b - 10 * f, '#ffd08a', 13); }
   } else {
     for (const [p, n] of cityPlaces()) { const [a, b] = W(p.x, p.z); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
     if (at('c3bat')) for (const c of cars) if (c.bat && !c.taken) { const [a, b] = W(c.pos.x, c.pos.z); x.fillStyle = '#ffd060'; x.beginPath(); x.arc(a, b, 5 * f, 0, 7); x.fill(); txt('Batería', a, b - 9 * f, '#ffd060', 12); }
@@ -2201,7 +2386,7 @@ function win() {
   $('win').classList.add('on');
 }
 $('again').addEventListener('click', () => location.reload());
-function die() { state = 'dead'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on'); $('dead').classList.add('on'); }
+function die() { dismount(true); state = 'dead'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on'); $('dead').classList.add('on'); }
 $('revive').addEventListener('click', () => {
   $('dead').classList.remove('on'); if (P.cave) { P.cave = null; setCaveVis(null); } const s = cityG.visible ? METRO : fire.visible ? fire.position : lucia.position; P.pos.set(s.x + 2, 0, s.z + 2); P.pos.y = H(P.pos.x, P.pos.z);
   P.hp = 60; P.food = Math.max(P.food, 45); for (const a of aliens) if (!a.boss && a.g.position.distanceTo(P.pos) < 25) a.flee = .01;
@@ -2367,6 +2552,7 @@ function crashBoom() {
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = 1; requestAnimationFrame(() => { fl.style.transition = 'opacity 1.6s'; fl.style.opacity = 0; });
 }
 function toCity() {
+  dismount(true);
   state = 'cine'; voice.stop(); mouseDown = false; for (const k in keys) keys[k] = false; if (dlg) { dlg = null; $('dlg').classList.remove('on'); }
   const f = $('fade'); f.style.transition = 'opacity 1.2s'; f.style.opacity = 1; $('hud').classList.remove('on'); $('cine').classList.add('on'); held.visible = false;
   setTimeout(() => { $('fadetxt').textContent = 'Horas después…'; }, 1300);
@@ -2526,7 +2712,22 @@ function snapshot() {
     npcs: npcs.map(n => [n.visible, r2(n.position.x), r2(n.position.z), r2(n.rotation.y), n.userData.ex.visible, n.userData.sit || 0]),
     tribals: tribals.map(w => [w.st, r2(w.g.position.x), r2(w.g.position.z), Math.round(w.hp), r2(w.home.x), r2(w.home.z), w.g.visible]),
     structs: structs.map(s => [s.dead, Math.round(s.hp)]), loots: loots.map(l => l.taken), cars: cars.map(c => c.taken), cat: cat.visible,
-    storm: [storm.on, r2(storm.t), r2(storm.next)] };
+    storm: [storm.on, r2(storm.t), r2(storm.next)],
+    farm: { plots: plots.filter(p => !p.dead).map(p => [r2(p.x), r2(p.z), r2(p.rot), p.crop, r2(p.grow)]), saps: saplings.map(s => [r2(s.x), r2(s.z), r2(s.grow), s.type]), planted: planted.slice(),
+      horse: horse && !horse.dead ? [r2(horse.g.position.x), r2(horse.g.position.z), horse.name, horse.ci] : null } };
+}
+function clearFarm() {
+  dismount(true); for (const p of plots) { p.dead = true; scene.remove(p.g); } plots.length = 0;
+  for (const s of saplings) scene.remove(s.g); saplings.length = 0; growing.length = 0;
+  for (let i = trees.length - 1; i >= 0; i--) if (trees[i].planted) { const t = trees[i]; scene.remove(t.g); t.col.on = false; trees.splice(i, 1); } planted.length = 0;
+  if (horse) { horse.tame = false; horse.dead = .01; horse = null; }
+}
+function loadFarm(f) {
+  if (!f) return;
+  (f.plots || []).forEach(q => { const p = makePlot(q[0], q[1], q[2]); if (q[3]) plantCrop(p, q[3], q[4]); });
+  (f.saps || []).forEach(q => makeSapling(q[0], q[1], q[2], q[3]));
+  (f.planted || []).forEach(q => { const t = makeTree(q[0], q[1], q[2]); t.planted = true; planted.push(q); });
+  if (f.horse) { horseCi = f.horse[3] | 0; const a = makeAnimal('horse', f.horse[0], f.horse[1]); tameHorse(a, f.horse[2], true); a.home = a.g.position.clone(); }
 }
 function saveGame(manual, force) {
   const fail = m => { if (manual) { toast(m, true); const b = $('saveBtn'); if (b) b.textContent = m; } else pendingSave = true; return false; };
@@ -2561,6 +2762,7 @@ const MRESUME = {
   tower: () => { towerG.visible = true; towerCol.on = !towerS.dead; }
 };
 function resetWorld() {
+  clearFarm();
   for (const a of aliens) scene.remove(a.g); aliens.length = 0; boss = null;
 }
 function loadGame(d) {
@@ -2582,6 +2784,7 @@ function loadGame(d) {
   (d.blocks || []).forEach((on, i) => { const b = blocks[i]; if (b) { b.on = on; b.g.visible = on; b.cols.forEach(c => c.on = on); } });
   crate.visible = !flags.kit; crateCol.on = crate.visible;
   for (const k in partObjs) partObjs[k].visible = !flags['part_' + k];
+  loadFarm(d.farm);
   if (d.fire) placeFireAt(d.fire[0], d.fire[1]); if (d.shelter) placeShelterAt(d.shelter[0], d.shelter[1], d.shelter[2]);
   if (flags.beacon) { beacon.visible = true; addCol(BEACON.x, BEACON.z, 1.3); beaconLight.position.set(BEACON.x, BEACON.y + 6, BEACON.z); }
   ring.visible = at('beacon') && !flags.beacon;
@@ -2641,7 +2844,8 @@ function updPlayer(dt) {
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const moving = (fwd || str) && !dlg, gy = P.cave ? 0 : H(P.pos.x, P.pos.z), inWater = !P.cave && gy < SEA + .15;
   const sprint = moving && (keys.ShiftLeft || keys.ShiftRight) && P.sta > 2 && fwd > 0;
-  let sp = sprint ? 8.6 : 4.8; if (eq.acc !== 'boots') { if (inWater) sp *= .55; if (P.zone === 3) sp *= .75; }
+  let sp = sprint ? 8.6 : 4.8; if (P.ride) { sp = sprint ? 15.5 : 7.5; if (inWater) sp *= .6; } else if (eq.acc !== 'boots') { if (inWater) sp *= .55; if (P.zone === 3) sp *= .75; }
+  if (P.ride) P.ride.rideSp = moving ? sp : 0;
   if (moving) {
     const l = Math.hypot(fwd, str), sx = Math.sin(P.yaw), cz = Math.cos(P.yaw);
     const nx = P.pos.x + (-sx * fwd + cz * str) / l * sp * dt, nz = P.pos.z + (-cz * fwd - sx * str) / l * sp * dt;
@@ -2652,15 +2856,15 @@ function updPlayer(dt) {
     else { P.pos.x = nx; P.pos.z = nz; }
     P.bob += dt * (sprint ? 14 : 9);
   }
-  if (sprint) P.sta = Math.max(0, P.sta - dt * 22); else P.sta = Math.min(100, P.sta + dt * (moving ? 10 : 18) * (P.zone === 2 && eq.acc !== 'canteen' ? .5 : 1));
+  if (sprint) P.sta = Math.max(0, P.sta - dt * (P.ride ? 6 : 22)); else P.sta = Math.min(100, P.sta + dt * (moving ? 10 : 18) * (P.zone === 2 && eq.acc !== 'canteen' ? .5 : 1));
   for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
   if (cityG.visible) for (const b of boxes) { if (!b.on) continue; const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
   // robots y animales grandes también son sólidos
   for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
-  for (const a of animals) if (!a.dead && a.rr >= .7) pushOut(a.g.position.x, a.g.position.z, a.rr * .65 * a.g.scale.x);
+  for (const a of animals) if (!a.dead && a.rr >= .7 && a !== P.ride) pushOut(a.g.position.x, a.g.position.z, a.rr * .65 * a.g.scale.x);
   for (const w of tribals) if (w.g.visible) pushOut(w.g.position.x, w.g.position.z, .35);
   const g2 = P.cave ? groundAt(P.pos.x, P.pos.z) : Math.max(groundAt(P.pos.x, P.pos.z), SEA - 1.1);
-  if (keys.Space && P.ground && !dlg && P.sta > 5) { P.vy = 7.2; P.ground = false; P.sta -= 6; }
+  if (keys.Space && P.ground && !dlg && P.sta > 5) { P.vy = P.ride ? 8.2 : 7.2; P.ground = false; P.sta -= 6; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
   if (P.pos.y <= g2) { P.pos.y = g2; P.vy = 0; P.ground = true; }
   else if (P.ground && P.vy <= 0 && P.pos.y - g2 < .6) P.pos.y = g2;
@@ -2672,7 +2876,7 @@ function updPlayer(dt) {
   climate(dt);
   if (P.hp <= 0) { P.hp = 0; die(); }
   const bob = moving && P.ground ? Math.sin(P.bob) * .05 : 0;
-  camera.position.set(P.pos.x + (shake ? rand(-shake, shake) * .3 : 0), P.pos.y + 1.65 + bob, P.pos.z);
+  camera.position.set(P.pos.x + (shake ? rand(-shake, shake) * .3 : 0), P.pos.y + (P.ride ? 2.7 : 1.65) + bob, P.pos.z);
   camera.rotation.set(P.pitch, P.yaw, 0);
   held.position.set(.38 + Math.cos(P.bob * .5) * (moving ? .015 : 0), -.33 + Math.abs(Math.sin(P.bob * .5)) * (moving ? .02 : 0), -.55);
   const k = swingT > 0 ? Math.sin((1 - swingT / swingMax) * Math.PI) : 0; held.rotation.set(-k * 1.1, k * .3, 0);
@@ -2775,7 +2979,8 @@ function updHud(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
-  for (const it of ints) if (it.npc) it.pos.copy(it.npc.position).setY(it.npc.position.y + 1.5);
+  for (const it of ints) if (it.npc) it.pos.copy(it.npc.position).setY(it.npc.position.y + 1.5); else if (it.horse) it.pos.copy(it.horse.g.position).setY(it.horse.g.position.y + 1.3);
+  updFarm(dt);
   npcCol.forEach((c, i) => { c.on = npcs[i].visible; c.x = npcs[i].position.x; c.z = npcs[i].position.z; });
   if (state === 'menu') { updAnimals(dt, t); const a = t * .04; camera.position.set(Math.sin(a) * 210, 70, Math.cos(a) * 210); camera.lookAt(0, 10, 0); hour = 18.6; updDay(0); updWorld(dt, t); updParticles(dt); }
   else if (state === 'intro') { updIntro(dt); updDay(0); updWorld(dt, t); updParticles(dt); }
@@ -2804,5 +3009,5 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-opt]
 $('saveBtn').addEventListener('click', () => saveGame(true));
 $('saveMenu').addEventListener('click', () => { const b = $('saveMenu'); if (saveGame(true, true)) { b.textContent = 'Guardado ✓ Volviendo al menú…'; setTimeout(() => location.reload(), 700); } else b.textContent = 'No se pudo guardar ahora'; });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
+if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, plots, saplings, get horse() { return horse; }, horseKey, tameHorse, craft, growTree, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
 }
