@@ -389,7 +389,9 @@ function laserBetween(l, a, b) { l.position.copy(a).add(b).multiplyScalar(.5); l
 const gHead = new THREE.SphereGeometry(.12, 16, 12), gEye = new THREE.SphereGeometry(.021, 8, 6), gPup = new THREE.SphereGeometry(.012, 8, 6);
 const gHairCap = new THREE.SphereGeometry(.128, 16, 10, 0, Math.PI * 2, 0, 1.12), gBack = (t) => new THREE.SphereGeometry(.13, 16, 10, Math.PI, Math.PI, 0, t);
 function limb(rt, rb, h, mat, x, y, z, p) { const m = mesh(new THREE.CylinderGeometry(rt, rb, h, 9), mat, x, y, z, p); return m; }
+const gNB = new THREE.SphereGeometry(1, 10, 7);
 function makeNPC(name, shirt, pants, hair, o = {}) {
+  const E = (m, x, y, z, sx, sy, sz, p, rx = 0, rz = 0) => { const e = mesh(gNB, m, x, y, z, p); e.scale.set(sx, sy, sz); e.rotation.set(rx, 0, rz); return e; };
   const f = o.g === 'f', g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const skin = M(o.skin || 0xd9a27c), mS = M(shirt), mP = M(pants), mH = M(hair), mShoe = M(o.shoe || 0x2b2622), dark = M(0x1d1a18), white = M(0xf4f1ea);
   const sw = f ? .17 : .2;                                 // ancho de hombros
@@ -397,7 +399,9 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
   const legs = [];
   for (const s of [-1, 1]) {
     const L = new THREE.Group(); L.position.set(s * (f ? .085 : .095), .96, 0); body.add(L); legs.push(L);
-    mesh(new THREE.BoxGeometry(.11, .08, .26), o.bareLegs ? skin : mShoe, 0, -.92, .035, L);
+    E(o.bareLegs ? skin : mShoe, 0, -.925, .05, .058, .045, .13, L); E(o.bareLegs ? skin : mShoe, 0, -.9, -.02, .05, .05, .06, L);
+    E(mP, 0, -.43, .012, .07, .075, .07, L);  // rodilla
+    E(mP, 0, -.04, -.01, .095, .1, .1, L);   // muslo/cadera
     limb(.062, .052, .46, o.bareLegs ? skin : mP, 0, -.65, 0, L);
     limb(f ? .088 : .085, .066, .44, mP, 0, -.22, 0, L);
   }
@@ -408,7 +412,7 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
   if (f) { mesh(new THREE.CylinderGeometry(.165, .145, .26, 12), mS, 0, .13, 0, torso).scale.z = .66;
            mesh(new THREE.CylinderGeometry(.19, .165, .24, 12), mS, 0, .37, 0, torso).scale.z = .7;
            mesh(new THREE.SphereGeometry(.12, 12, 8), mS, 0, .32, .045, torso).scale.set(1.2, .55, .6); }
-  else   mesh(new THREE.CylinderGeometry(.215, .17, .5, 12), mS, 0, .25, 0, torso).scale.z = .62;
+  else { mesh(new THREE.CylinderGeometry(.215, .17, .5, 12), mS, 0, .25, 0, torso).scale.z = .62; E(mS, 0, .33, .035, .19, .14, .11, torso); E(mS, 0, .08, .02, .16, .12, .1, torso); }
   mesh(new THREE.CylinderGeometry(.075, .1, .05, 10), mS, 0, .5, 0, torso);             // cuello de la camisa
   for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.066, 10, 8), mS, s * sw, .45, 0, torso);
   // Brazos (pivotan en el hombro)
@@ -416,6 +420,7 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
   for (const s of [-1, 1]) {
     const a = new THREE.Group(); a.position.set(s * (sw + .04), .45, 0); a.rotation.z = s * .07; torso.add(a);
     limb(.058, .05, .3, mS, 0, -.16, 0, a);
+    E(o.sleeves ? mS : skin, 0, -.305, .005, .05, .05, .05, a);  // codo
     limb(.047, .04, .27, o.sleeves ? mS : skin, 0, -.44, .01, a);
     mesh(new THREE.SphereGeometry(.048, 8, 6), skin, 0, -.6, .015, a).scale.set(.8, 1.25, 1);
     arms.push(a);
@@ -432,24 +437,24 @@ function makeNPC(name, shirt, pants, hair, o = {}) {
     mesh(gEye, white, 0, 0, 0, e).scale.set(1.15, .8, .6);
     mesh(gPup, M(o.eye || 0x4a2f1c), 0, 0, .011, e); mesh(new THREE.SphereGeometry(.006, 6, 4), dark, 0, 0, .021, e);
     eyes.push(e);
-    mesh(new THREE.BoxGeometry(.052, f ? .009 : .014, .016), mH, s * .046, .052, .122, hc).rotation.z = -s * .1;  // cejas
+    E(mH, s * .046, .052, .121, .028, f ? .005 : .008, .008, hc, 0, -s * .12);  // cejas
     if (!f || o.ears) mesh(new THREE.SphereGeometry(.03, 8, 6), skin, s * .117, .0, -.005, hc).scale.set(.45, 1, .75); // orejas
   }
-  const nose = mesh(new THREE.BoxGeometry(.028, .06, .035), skin, 0, -.015, .135, hc); nose.rotation.x = -.25;
+  E(skin, 0, -.012, .128, .016, .036, .02, hc, -.3);
   mesh(new THREE.SphereGeometry(.018, 8, 6), skin, 0, -.042, .143, hc);
-  mesh(new THREE.BoxGeometry(f ? .046 : .052, f ? .014 : .01, .014), M(f ? 0xb05555 : 0x9a5a4c), 0, -.078, .121, hc);   // boca
+  E(M(f ? 0xb05555 : 0x9a5a4c), 0, -.078, .118, f ? .024 : .026, f ? .008 : .006, .009, hc);   // boca
   // Pelo
   { const c = mesh(gHairCap, mH, 0, .018, -.006, hc); c.scale.set(f ? .99 : 1.03, 1.15, 1.09); c.rotation.x = f ? .2 : .12; }
   mesh(gBack(f ? 2.3 : 1.9), mH, 0, .01, -.008, hc).scale.set(f ? 1 : 1.02, 1.15, 1.08);
   if (f) {
     const long = mesh(new THREE.CylinderGeometry(.13, .15, .42, 14, 1, true, Math.PI / 2, Math.PI), mH, 0, -.2, -.02, hc); long.scale.z = .75; long.material = M(hair, { side: THREE.DoubleSide });
-    mesh(new THREE.BoxGeometry(.25, .42, .05), mH, 0, -.2, -.1, hc);                           // melena por detrás
-    for (const s of [-1, 1]) { const l = mesh(new THREE.BoxGeometry(.04, .3, .09), mH, s * .118, -.1, .0, hc); l.rotation.z = s * .05; }  // mechones al costado
+    E(mH, 0, -.17, -.075, .135, .24, .055, hc, .12);                           // melena por detrás
+    for (const s of [-1, 1]) { E(mH, s * .115, -.1, .0, .025, .16, .05, hc, 0, s * .06); }  // mechones al costado
     if (o.pony) { mesh(new THREE.SphereGeometry(.05, 8, 6), mH, 0, .04, -.14, hc); }
   } else {
     if (o.beard) {
       mesh(new THREE.SphereGeometry(.123, 14, 8, 0, Math.PI, 2.15, .8), mH, 0, -.008, .0, hc).scale.set(1, 1.18, 1.1);
-      mesh(new THREE.BoxGeometry(.075, .016, .02), mH, 0, -.062, .13, hc);                       // bigote
+      E(mH, 0, -.06, .124, .04, .01, .012, hc);                       // bigote
     } else if (o.stubble) mesh(new THREE.SphereGeometry(.122, 14, 8, 0, Math.PI, 1.95, .9), M(o.stubble), 0, 0, .002, hc).scale.set(1, 1.18, 1.08);
   }
   if (o.tribe) {   // vincha con plumas, pintura en la cara, collar de caracoles
@@ -1042,8 +1047,8 @@ function car(x, z, rot, o = {}) {
   for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) mesh(new THREE.CylinderGeometry(.36, .36, .25, 8), M(0x1a1a1a), wx, .36, wz, g).rotation.z = Math.PI / 2;
   const hood = new THREE.Group(); hood.position.set(0, 1, .95); g.add(hood); mesh(new THREE.BoxGeometry(1.7, .06, 1.1), mb, 0, 0, .55, hood);
   const mark = mesh(new THREE.OctahedronGeometry(.25, 0), B(0xffd060), 0, 2.4, 1.4, g); mark.visible = false;
-  const along = Math.abs(Math.sin(rot)) > .7; addBox(x, z, along ? 2.05 : .95, along ? .95 : 2.05);
-  const c = { g, hood, mark, bat: !!o.bat, taken: false, pos: new V3(x + Math.sin(rot) * 2.7, 1.5, z + Math.cos(rot) * 2.7) }; cars.push(c);
+  const along = Math.abs(Math.sin(rot)) > .7, box = addBox(x, z, along ? 2.05 : .95, along ? .95 : 2.05);
+  const c = { g, hood, mark, box, burnt: !!o.burnt, bat: !!o.bat, taken: false, pos: new V3(x + Math.sin(rot) * 2.7, 1.5, z + Math.cos(rot) * 2.7) }; cars.push(c);
   if (c.bat) ints.push({ pos: c.pos, r: 2.6, on: () => at('c3bat') && !c.taken, label: () => 'Sacar la batería', act: () => { c.taken = true; c.hood.rotation.x = 0; c.mark.visible = false; give('battery', 1); sfx.pick(); noise(.2, .2, 3000); } });
   return c;
 }
@@ -1128,72 +1133,101 @@ const campLight = new THREE.PointLight(0xff8a3c, 0, 22, 1.4); campLight.position
 
 // ---------- Animales ----------
 const animals = [];
-const gLeg = new THREE.BoxGeometry(.1, .35, .1); gLeg.translate(0, -.17, 0);
-function quadLegs(g, m, w, l, L, legs, th = 1) { for (const [lx, lz] of [[-w, l], [w, l], [-w, -l], [w, -l]]) { const lg = mesh(gLeg, m, lx, L, lz, g); lg.scale.set(th, L / .35, th); legs.push(lg); } }
+const gLeg = new THREE.CylinderGeometry(.06, .038, .35, 8); gLeg.translate(0, -.17, 0);
+const gBall = new THREE.SphereGeometry(1, 10, 7), gEyeA = new THREE.SphereGeometry(.022, 5, 4), _gc2 = {};
+const ell = (m, x, y, z, sx, sy, sz, p, rx = 0) => { const e = mesh(gBall, m, x, y, z, p); e.scale.set(sx, sy, sz); e.rotation.x = rx; return e; };
+const tube = (m, rt, rb, h, x, y, z, p, rx = 0, rz = 0) => { const k = 't' + rt + '_' + rb + '_' + h, gg = _gc2[k] || (_gc2[k] = new THREE.CylinderGeometry(rt, rb, h, 8)); const c = mesh(gg, m, x, y, z, p); c.rotation.set(rx, 0, rz); return c; };
+const cone = (m, r, h, x, y, z, p, rx = 0, rz = 0) => { const k = 'c' + r + '_' + h, gg = _gc2[k] || (_gc2[k] = new THREE.ConeGeometry(r, h, 8)); const c = mesh(gg, m, x, y, z, p); c.rotation.set(rx, 0, rz); return c; };
+function quadLegs(g, m, w, l, L, legs, th = 1) { for (const [lx, lz] of [[-w, l], [w, l], [-w, -l], [w, -l]]) { const lg = mesh(gLeg, m, lx, L, lz, g); lg.scale.set(th, L / .35, th); legs.push(lg); ell(m, lx * .85, L + .04, lz * .95, .085 * th, .13 * Math.max(1, th * .8), .12 * th, g); } }
 function makeAnimal(kind, x, z) {
   const g = new THREE.Group(), legs = []; let a;
   if (kind === 'boar' || kind === 'goat') {
-    const goat = kind === 'goat', m = M(goat ? 0xd9d4c8 : 0x5a3d2a);
-    mesh(new THREE.BoxGeometry(.6, .55, 1.1), m, 0, .62, 0, g); mesh(new THREE.BoxGeometry(.4, .4, .42), m, 0, goat ? .95 : .7, .7, g);
-    if (goat) { for (const s of [-.12, .12]) mesh(new THREE.ConeGeometry(.05, .45, 5), M(0x5a5248), s, 1.3, .62, g).rotation.x = -.5; }
-    else { mesh(new THREE.BoxGeometry(.2, .16, .12), M(0xc98a7a), 0, .62, .94, g); for (const s of [-.14, .14]) mesh(new THREE.BoxGeometry(.04, .14, .04), M(0xf0eadc), s, .55, .95, g); mesh(new THREE.BoxGeometry(.12, .2, .8), M(0x2e2018), 0, .95, -.05, g); }
-    for (const [lx, lz] of [[-.2, .35], [.2, .35], [-.2, -.35], [.2, -.35]]) { const l = mesh(gLeg, m, lx, .38, lz, g); l.scale.y = goat ? 1.4 : 1.1; legs.push(l); }
+    const goat = kind === 'goat', m = M(goat ? 0xd9d4c8 : 0x5a3d2a), dk = M(goat ? 0xb8b2a4 : 0x3a281c);
+    for (const [lx, lz] of [[-.17, .33], [.17, .33], [-.17, -.33], [.17, -.33]]) { const l = mesh(gLeg, m, lx, .4, lz, g); l.scale.set(1.15, goat ? 1.4 : 1.1, 1.15); legs.push(l); ell(m, lx * .9, .48, lz, .12, .16, .15, g); }
+    ell(m, 0, goat ? .7 : .64, 0, goat ? .25 : .3, goat ? .26 : .29, goat ? .5 : .55, g);
+    ell(m, 0, goat ? .72 : .66, .3, goat ? .23 : .28, goat ? .25 : .28, .25, g);
+    if (goat) {
+      tube(m, .07, .1, .36, 0, .9, .45, g, .55); const hd = ell(m, 0, 1.06, .58, .11, .12, .19, g, .55);
+      ell(dk, 0, .99, .72, .07, .07, .08, g, .5);
+      for (const s of [-1, 1]) { const h = mesh(new THREE.TorusGeometry(.11, .025, 5, 10, Math.PI * 1.1), M(0x5a5248), s * .06, 1.17, .52, g); h.rotation.set(0, Math.PI / 2, -.4); ell(m, s * .12, 1.1, .54, .03, .08, .05, g).rotation.z = s * 1.1; mesh(gEyeA, B(0x111111), s * .085, 1.1, .64, g); }
+      cone(M(0xe8e2d6), .04, .16, 0, .9, .73, g, Math.PI);
+    } else {
+      ell(m, 0, .62, .62, .19, .18, .22, g); tube(m, .08, .1, .14, 0, .57, .83, g, Math.PI / 2);
+      ell(M(0xc98a7a), 0, .57, .91, .075, .065, .02, g);
+      for (const s of [-1, 1]) { cone(M(0xf0eadc), .022, .12, s * .1, .58, .86, g, .6); cone(dk, .06, .15, s * .12, .8, .55, g, -.3, s * .4); mesh(gEyeA, B(0x111111), s * .11, .67, .74, g); }
+      ell(dk, 0, .9, -.05, .05, .06, .42, g);
+    }
+    tube(dk, .02, .03, .2, 0, goat ? .82 : .74, -.55, g, -.8);
     a = goat ? { hp: 26, h: .7, rr: .75, walk: 1.6, run: 7, meat: 2, hide: 1, n: 'Cabra montés' } : { hp: 30, h: .6, rr: .75, walk: 1.4, run: 6.5, meat: 2, hide: 1, n: 'Jabalí' };
   } else if (kind === 'rabbit' || kind === 'lizard') {
     const liz = kind === 'lizard', m = M(liz ? 0x9a8a4a : Math.random() < .5 ? 0xb9ab95 : 0x8c7d6a);
-    if (liz) { mesh(new THREE.BoxGeometry(.18, .1, .5), m, 0, .08, 0, g); mesh(new THREE.BoxGeometry(.05, .04, .4), m, 0, .06, -.42, g); mesh(new THREE.BoxGeometry(.12, .08, .14), m, 0, .1, .3, g); }
-    else { mesh(new THREE.SphereGeometry(.2, 7, 5), m, 0, .22, 0, g).scale.set(1, .9, 1.3); mesh(new THREE.SphereGeometry(.13, 7, 5), m, 0, .36, .2, g); for (const s of [-.05, .05]) mesh(new THREE.BoxGeometry(.04, .2, .06), m, s, .52, .17, g); mesh(new THREE.SphereGeometry(.07, 5, 4), M(0xf2efe8), 0, .26, -.25, g); }
+    if (liz) {
+      ell(m, 0, .08, 0, .09, .05, .24, g); ell(m, 0, .09, .29, .065, .045, .1, g); cone(m, .05, .45, 0, .07, -.44, g, -Math.PI / 2);
+      for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .045, .11, .33, g);
+      for (const [lx, lz] of [[-.1, .14], [.1, .14], [-.1, -.12], [.1, -.12]]) { const l = new THREE.Group(); l.position.set(lx, .07, lz); g.add(l); tube(m, .02, .015, .12, lx > 0 ? .05 : -.05, -.03, 0, l, 0, lx > 0 ? -1 : 1); legs.push(l); }
+    } else {
+      ell(m, 0, .23, 0, .2, .18, .26, g); ell(m, 0, .36, .19, .12, .12, .13, g);
+      for (const s of [-1, 1]) { const e = ell(m, s * .05, .54, .14, .035, .13, .05, g); e.rotation.set(-.2, 0, s * .15); mesh(gEyeA, B(0x111111), s * .07, .39, .27, g); }
+      ell(M(0xf2efe8), 0, .26, -.25, .07, .07, .07, g); ell(M(0xd89a9a), 0, .35, .31, .02, .015, .01, g);
+      for (const [lx, lz] of [[-.1, .12], [.1, .12]]) { const l = new THREE.Group(); l.position.set(lx, .14, lz); g.add(l); ell(m, 0, -.06, 0, .04, .08, .05, l); legs.push(l); }
+      for (const s of [-1, 1]) ell(m, s * .13, .12, -.1, .07, .1, .14, g);
+    }
     a = liz ? { hp: 6, h: .1, rr: .4, walk: 1.2, run: 8, meat: 1, n: 'Lagarto', shy: 7 } : { hp: 8, h: .25, rr: .45, walk: 1, run: 7.5, meat: 1, n: 'Conejo', shy: 7 };
   } else if (kind === 'crab') {
-    const m = M(0xd0482c); mesh(new THREE.BoxGeometry(.4, .14, .3), m, 0, .14, 0, g);
-    for (const s of [-.26, .26]) mesh(new THREE.BoxGeometry(.12, .08, .12), m, s, .16, .16, g);
-    for (let i = 0; i < 4; i++) legs.push(mesh(new THREE.BoxGeometry(.25, .03, .03), m, (i % 2 ? .25 : -.25), .08, -.1 + (i >> 1) * .14, g));
+    const m = M(0xd0482c); ell(m, 0, .14, 0, .22, .08, .17, g);
+    for (const s of [-1, 1]) { tube(m, .025, .025, .16, s * .2, .15, .14, g, 0, s * 1.1); ell(m, s * .28, .17, .22, .08, .05, .07, g); tube(m, .012, .012, .08, s * .05, .24, .12, g); mesh(gEyeA, B(0x111111), s * .05, .28, .12, g); }
+    for (let i = 0; i < 4; i++) { const l = new THREE.Group(); l.position.set(i % 2 ? .17 : -.17, .12, -.1 + (i >> 1) * .14); g.add(l); tube(m, .016, .01, .24, i % 2 ? .1 : -.1, -.04, 0, l, 0, i % 2 ? -1.2 : 1.2); legs.push(l); }
     a = { hp: 5, h: .15, rr: .4, walk: 1.2, run: 3, meat: 1, n: 'Cangrejo', shy: 3 };
   } else if (kind === 'deer') {
-    const m = M(0xa9794a), L = .78; quadLegs(g, m, .15, .36, L, legs, .8);
-    mesh(new THREE.BoxGeometry(.42, .46, 1.0), m, 0, L + .2, 0, g); mesh(new THREE.BoxGeometry(.16, .5, .18), m, 0, L + .55, .48, g).rotation.x = .45;
-    mesh(new THREE.BoxGeometry(.2, .22, .4), m, 0, L + .8, .66, g); mesh(new THREE.BoxGeometry(.12, .1, .06), M(0xf2efe6), 0, L + .35, -.52, g);
-    for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(.05, .16, 4), m, s * .1, L + .97, .58, g);
-    if (Math.random() < .5) for (const s of [-1, 1]) { const an = new THREE.Group(), am = M(0xd8c8a0); an.position.set(s * .07, L + .92, .6); an.rotation.z = -s * .35; g.add(an); mesh(new THREE.BoxGeometry(.03, .38, .03), am, 0, .19, 0, an); mesh(new THREE.BoxGeometry(.03, .18, .03), am, 0, .28, .08, an).rotation.x = .7; mesh(new THREE.BoxGeometry(.03, .16, .03), am, 0, .16, -.07, an).rotation.x = -.6; }
+    const m = M(0xa9794a), lt = M(0xe8d8b8), L = .78; quadLegs(g, m, .14, .36, L, legs, .8);
+    ell(m, 0, L + .22, -.05, .21, .23, .5, g); ell(m, 0, L + .2, .32, .2, .24, .2, g); ell(lt, 0, L + .08, 0, .14, .08, .38, g);
+    tube(m, .07, .11, .5, 0, L + .52, .5, g, .45); ell(m, 0, L + .8, .64, .1, .11, .17, g, .35); ell(m, 0, L + .74, .79, .065, .065, .09, g, .35);
+    ell(M(0x2a1c12), 0, L + .73, .87, .03, .025, .02, g);
+    for (const s of [-1, 1]) { const e = ell(m, s * .1, L + .94, .58, .03, .08, .05, g); e.rotation.z = -s * .7; mesh(gEyeA, B(0x111111), s * .075, L + .85, .7, g); }
+    ell(lt, 0, L + .33, -.53, .05, .08, .04, g);
+    if (Math.random() < .5) for (const s of [-1, 1]) { const an = new THREE.Group(), am = M(0xd8c8a0); an.position.set(s * .06, L + .93, .6); an.rotation.z = -s * .35; g.add(an); tube(am, .015, .025, .38, 0, .19, 0, an); tube(am, .012, .018, .18, 0, .28, .08, an, .7); tube(am, .012, .018, .16, 0, .14, .07, an, 1.0); }
     a = { hp: 34, h: .95, rr: .8, walk: 1.5, run: 9.5, meat: 3, hide: 1, n: 'Ciervo', shy: 16 };
   } else if (kind === 'wolf') {
-    const m = M(Math.random() < .5 ? 0x6e6e72 : 0x5a5450), L = .52; quadLegs(g, m, .13, .32, L, legs, .85);
-    mesh(new THREE.BoxGeometry(.36, .38, .9), m, 0, L + .14, 0, g); mesh(new THREE.BoxGeometry(.28, .26, .32), m, 0, L + .32, .56, g); mesh(new THREE.BoxGeometry(.14, .12, .2), M(0x3a3634), 0, L + .26, .78, g);
-    for (const s of [-1, 1]) { mesh(new THREE.ConeGeometry(.06, .16, 4), m, s * .09, L + .52, .5, g); mesh(new THREE.SphereGeometry(.03, 5, 4), B(0xffd060), s * .08, L + .38, .72, g); }
-    mesh(new THREE.BoxGeometry(.1, .1, .45), m, 0, L + .18, -.6, g).rotation.x = .6;
+    const m = M(Math.random() < .5 ? 0x6e6e72 : 0x5a5450), lt = M(0xb8b4ac), L = .52; quadLegs(g, m, .12, .32, L, legs, .85);
+    ell(m, 0, L + .15, -.05, .17, .19, .42, g); ell(m, 0, L + .2, .28, .19, .22, .2, g); ell(lt, 0, L + .1, .3, .12, .14, .14, g);
+    ell(m, 0, L + .34, .55, .13, .13, .15, g); cone(m, .075, .24, 0, L + .29, .74, g, Math.PI / 2); ell(M(0x1a1818), 0, L + .29, .86, .025, .022, .02, g);
+    for (const s of [-1, 1]) { cone(m, .055, .15, s * .08, L + .5, .52, g, -.15); mesh(gEyeA, B(0xffd060), s * .07, L + .38, .67, g); }
+    const tl = cone(m, .08, .45, 0, L + .1, -.58, g, -2.3); tl.scale.x = .9;
     a = { hp: 38, h: .7, rr: .7, walk: 1.7, run: 8, meat: 1, hide: 1, n: 'Lobo', agg: 15, dmg: 8, night: true };
   } else if (kind === 'bear') {
-    const m = M(0x4a3222), L = .62; quadLegs(g, m, .3, .5, L, legs, 2.2);
-    mesh(new THREE.BoxGeometry(.85, .8, 1.45), m, 0, L + .32, 0, g); mesh(new THREE.BoxGeometry(.48, .44, .46), m, 0, L + .5, .88, g); mesh(new THREE.BoxGeometry(.22, .18, .2), M(0x2a1c12), 0, L + .42, 1.18, g);
-    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.09, 6, 4), m, s * .2, L + .76, .82, g);
+    const m = M(0x4a3222), L = .62; quadLegs(g, m, .28, .5, L, legs, 2.1);
+    ell(m, 0, L + .32, -.05, .42, .42, .72, g); ell(m, 0, L + .6, .28, .32, .24, .32, g); ell(m, 0, L + .3, -.5, .38, .38, .3, g);
+    ell(m, 0, L + .5, .86, .24, .22, .24, g); ell(M(0x7a5a3a), 0, L + .42, 1.06, .11, .1, .12, g); ell(M(0x1a1210), 0, L + .45, 1.17, .04, .03, .03, g);
+    for (const s of [-1, 1]) { ell(m, s * .17, L + .7, .82, .07, .07, .04, g); mesh(gEyeA, B(0x111111), s * .1, L + .56, 1.04, g); }
     a = { hp: 130, h: 1.1, rr: 1.1, walk: 1.2, run: 6.4, meat: 5, hide: 3, n: 'Oso', agg: 11, dmg: 16 };
   } else if (kind === 'monkey') {
-    const m = M(0x6a4a2a), L = .32; quadLegs(g, m, .1, .16, L, legs, .7);
-    mesh(new THREE.BoxGeometry(.26, .26, .44), m, 0, L + .1, 0, g); mesh(new THREE.SphereGeometry(.15, 8, 6), m, 0, L + .32, .26, g); mesh(new THREE.SphereGeometry(.1, 7, 5), M(0xd8b088), 0, L + .29, .36, g);
-    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(.05, 5, 4), M(0xd8b088), s * .15, L + .35, .24, g);
-    mesh(new THREE.BoxGeometry(.05, .05, .6), m, 0, L + .4, -.38, g).rotation.x = -.9;
+    const m = M(0x6a4a2a), fc = M(0xd8b088), L = .32; quadLegs(g, m, .1, .15, L, legs, .7);
+    ell(m, 0, L + .12, 0, .14, .15, .22, g); ell(m, 0, L + .33, .24, .14, .14, .13, g); ell(fc, 0, L + .3, .34, .09, .09, .05, g);
+    for (const s of [-1, 1]) { ell(fc, s * .14, L + .36, .22, .05, .06, .02, g); mesh(gEyeA, B(0x111111), s * .035, L + .35, .38, g); }
+    const tl = mesh(new THREE.TorusGeometry(.2, .025, 5, 12, Math.PI * 1.3), m, 0, L + .32, -.34, g); tl.rotation.y = Math.PI / 2;
     a = { hp: 12, h: .45, rr: .45, walk: 1.6, run: 7.5, meat: 1, n: 'Mono', shy: 8 };
   } else if (kind === 'snake') {
-    const segs = []; for (let i = 0; i < 8; i++) segs.push(mesh(new THREE.BoxGeometry(.12 - i * .006, .09, .22), M(i % 2 ? 0x4a6a2a : 0xc8b03a), 0, .06, .3 - i * .2, g));
-    mesh(new THREE.BoxGeometry(.16, .1, .18), M(0x3a5a22), 0, .07, .46, g); mesh(new THREE.BoxGeometry(.02, .01, .08), B(0xd03030), 0, .06, .58, g);
+    const segs = []; for (let i = 0; i < 9; i++) { const s = ell(M(i % 2 ? 0x4a6a2a : 0xc8b03a), 0, .06, .3 - i * .17, .065 - i * .004, .05, .12, g); segs.push(s); }
+    ell(M(0x3a5a22), 0, .07, .46, .08, .05, .1, g); for (const s of [-1, 1]) mesh(gEyeA, B(0xd0c030), s * .05, .1, .5, g);
+    tube(B(0xd03030), .006, .006, .08, 0, .06, .58, g, Math.PI / 2);
     a = { hp: 14, h: .1, rr: .45, walk: .9, run: 3.2, meat: 1, n: 'Serpiente', agg: 5, dmg: 6, segs };
   } else if (kind === 'scorpion') {
-    const m = M(0x3a2a1a); mesh(new THREE.BoxGeometry(.28, .12, .42), m, 0, .12, 0, g);
-    for (const s of [-1, 1]) { mesh(new THREE.BoxGeometry(.06, .05, .2), m, s * .16, .12, .3, g); mesh(new THREE.BoxGeometry(.12, .06, .1), m, s * .2, .12, .42, g); for (let k = 0; k < 3; k++) legs.push(mesh(new THREE.BoxGeometry(.2, .03, .03), m, s * .22, .07, -.1 + k * .1, g)); }
-    let ty = .16, tz = -.22; for (let k = 0; k < 4; k++) { mesh(new THREE.BoxGeometry(.08, .08, .1), m, 0, ty, tz, g); ty += .1; tz += k * .04 - .03; }
-    mesh(new THREE.ConeGeometry(.035, .12, 4), M(0xb03030), 0, ty, tz + .06, g).rotation.x = 2;
+    const m = M(0x3a2a1a); ell(m, 0, .12, 0, .14, .06, .22, g); ell(m, 0, .13, .2, .09, .05, .08, g);
+    for (const s of [-1, 1]) { tube(m, .02, .02, .18, s * .13, .12, .28, g, Math.PI / 2 - .3, s * .5); ell(m, s * .19, .12, .42, .07, .035, .07, g); for (let k = 0; k < 3; k++) { const l = new THREE.Group(); l.position.set(s * .12, .1, -.08 + k * .1); g.add(l); tube(m, .012, .008, .2, s * .08, -.04, 0, l, 0, -s * 1.2); legs.push(l); } }
+    let ty = .16, tz = -.22; for (let k = 0; k < 5; k++) { ell(m, 0, ty, tz, .045, .045, .05, g); ty += .08; tz += k * .035 - .03; }
+    cone(M(0xb03030), .03, .12, 0, ty, tz + .06, g, 2);
     a = { hp: 12, h: .15, rr: .45, walk: 1, run: 3.6, meat: 1, n: 'Escorpión', agg: 5, dmg: 7 };
   } else if (kind === 'turtle') {
-    const m = M(0x4a6a3a); mesh(new THREE.SphereGeometry(.42, 9, 5, 0, 6.3, 0, 1.6), M(0x5a5a2a), 0, .08, 0, g).scale.set(1, .7, 1.25);
-    mesh(new THREE.SphereGeometry(.1, 7, 5), m, 0, .14, .58, g);
-    for (const [lx, lz] of [[-.32, .3], [.32, .3], [-.3, -.3], [.3, -.3]]) legs.push(mesh(new THREE.BoxGeometry(.18, .05, .12), m, lx, .07, lz, g));
+    const m = M(0x4a6a3a); mesh(new THREE.SphereGeometry(.42, 12, 7, 0, 6.3, 0, 1.6), M(0x5a5a2a), 0, .08, 0, g).scale.set(1, .7, 1.25);
+    ell(m, 0, .14, .55, .09, .08, .12, g); for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .05, .17, .62, g);
+    for (const [lx, lz] of [[-.32, .3], [.32, .3], [-.3, -.3], [.3, -.3]]) { const l = new THREE.Group(); l.position.set(lx, .07, lz); g.add(l); ell(m, 0, 0, 0, .1, .04, .07, l); legs.push(l); }
     a = { hp: 26, h: .2, rr: .55, walk: .35, run: .6, meat: 2, n: 'Tortuga' };
   } else if (kind === 'duck' || kind === 'heron') {
-    const her = kind === 'heron', L = her ? .7 : .14, bm = M(her ? 0xd8dcd8 : 0x8a6a4a);
-    for (const s of [-1, 1]) legs.push(mesh(new THREE.BoxGeometry(.03, L, .03), M(her ? 0x8a8a6a : 0xe08a2a), s * .06, L / 2, 0, g));
-    mesh(new THREE.SphereGeometry(her ? .2 : .17, 8, 6), bm, 0, L + .12, 0, g).scale.set(.9, .85, 1.5);
-    if (her) { mesh(new THREE.BoxGeometry(.05, .5, .05), bm, 0, L + .4, .18, g).rotation.x = .25; mesh(new THREE.SphereGeometry(.07, 6, 5), bm, 0, L + .66, .25, g); mesh(new THREE.ConeGeometry(.025, .3, 4), M(0xd8a020), 0, L + .64, .42, g).rotation.x = Math.PI / 2; }
-    else { mesh(new THREE.SphereGeometry(.1, 7, 5), M(0x2a6a3a), 0, L + .3, .18, g); mesh(new THREE.BoxGeometry(.07, .03, .1), M(0xe0a020), 0, L + .28, .3, g); }
+    const her = kind === 'heron', L = her ? .7 : .14, bm = M(her ? 0xd8dcd8 : 0x8a6a4a), lc = M(her ? 0x8a8a6a : 0xe08a2a);
+    for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * .06, L, 0); g.add(l); tube(lc, .015, .012, L, 0, -L / 2, 0, l); legs.push(l); }
+    ell(bm, 0, L + .12, 0, her ? .17 : .16, her ? .15 : .14, her ? .3 : .26, g); cone(bm, .08, .18, 0, L + .16, -.3, g, -Math.PI / 2 + .4);
+    if (her) { tube(bm, .03, .045, .5, 0, L + .4, .18, g, .25); ell(bm, 0, L + .66, .25, .06, .06, .08, g); cone(M(0xd8a020), .025, .3, 0, L + .64, .42, g, Math.PI / 2); for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .04, L + .68, .28, g); }
+    else { ell(M(0x2a6a3a), 0, L + .3, .18, .09, .09, .1, g); ell(M(0xe0a020), 0, L + .28, .3, .045, .02, .06, g); for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .06, L + .33, .24, g); }
     a = her ? { hp: 10, h: .9, rr: .45, walk: .8, run: 7, meat: 1, feather: 2, n: 'Garza', shy: 10 } : { hp: 6, h: .3, rr: .4, walk: .9, run: 6, meat: 1, feather: 2, n: 'Pato', shy: 7 };
   } else if (kind === 'horse') {
     const ci = horseCi >= 0 ? horseCi : Math.random() * HORSE_COL.length | 0; horseCi = -1; const hb = buildHorse(g, legs, ci);
@@ -1201,8 +1235,9 @@ function makeAnimal(kind, x, z) {
   } else {
     const bat = kind === 'bat', par = kind === 'parrot';
     const bc = bat ? 0x1a1a1e : par ? [0xd8322a, 0x2a7ad8, 0x2aa84a][Math.random() * 3 | 0] : 0xf2f2ee, wc = bat ? 0x2a2a30 : par ? 0xe8c030 : 0xdedede;
-    mesh(new THREE.BoxGeometry(.18, .16, bat ? .3 : .55), M(bc), 0, 0, 0, g); mesh(new THREE.BoxGeometry(.08, .04, .14), M(bat ? 0x1a1a1e : 0xe0a020), 0, 0, .33, g);
-    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.x = s * .08; g.add(w); mesh(new THREE.BoxGeometry(bat ? .45 : .7, .03, .25), M(wc), s * (bat ? .22 : .35), 0, 0, w); legs.push(w); }
+    ell(M(bc), 0, 0, 0, .1, .09, bat ? .15 : .27, g); ell(M(bc), 0, .04, bat ? .12 : .24, .075, .07, .08, g); cone(M(bat ? 0x1a1a1e : 0xe0a020), .03, .12, 0, .03, bat ? .2 : .36, g, Math.PI / 2);
+    if (!bat) cone(M(bc), .06, .18, 0, 0, -.32, g, -Math.PI / 2); else for (const s of [-1, 1]) cone(M(bc), .03, .07, s * .04, .12, .12, g);
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.x = s * .07; g.add(w); ell(M(wc), s * (bat ? .22 : .35), 0, 0, bat ? .23 : .36, .018, bat ? .13 : .12, w); legs.push(w); }
     a = { hp: 999, h: 0, rr: 0, fly: true, n: bat ? 'Murciélago' : par ? 'Loro' : 'Gaviota', cx: x, cz: z, rad: rand(12, 30), alt: rand(14, 24), ph: rand(0, 6.28), spd: rand(.25, .45) * (Math.random() < .5 ? -1 : 1), flap: bat ? 22 : 9 };
   }
   g.position.set(x, H(x, z), z); scene.add(g);
@@ -1237,6 +1272,7 @@ function updAnimals(dt, t) {
     const a = animals[i], g = a.g; a.t += dt;
     if (a.fly) { if (state !== 'menu') { g.visible = Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 160; if (!g.visible) continue; } a.ph += a.spd * dt; g.position.set(a.cx + Math.cos(a.ph) * a.rad, a.alt + Math.sin(t + a.ph) * (a.kind === 'bat' ? .6 : 1.5), a.cz + Math.sin(a.ph) * a.rad); g.rotation.y = -a.ph + (a.spd > 0 ? 0 : Math.PI); g.rotation.z = a.spd > 0 ? -.3 : .3; const f = Math.sin(t * a.flap + a.ph) * .5; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; continue; }
     if (a.dead) { a.dead -= dt; g.rotation.z = Math.min(1.5, g.rotation.z + dt * 4); if (a.dead <= 0) { scene.remove(g); animals.splice(i, 1); } continue; }
+    if (!a.tame && state !== 'menu' && state !== 'intro') { const vis = (g.position.x - camera.position.x) ** 2 + (g.position.z - camera.position.z) ** 2 < 130 * 130; g.visible = vis; if (!vis) continue; }
     if (a.tame && horseAI(a, dt)) continue;
     const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
     g.visible = state === 'menu' || d < 120; if (d > 120) continue;
@@ -1338,19 +1374,19 @@ const HNAMES = ['Trueno', 'Canela', 'Lucero', 'Tormenta', 'Bruma', 'Ceniza'];
 let horse = null;
 function buildHorse(g, legs, ci) {
   const [bc, mc] = HORSE_COL[ci], m = M(bc, { noTex: true }), mm = M(mc, { noTex: true }), dk = M(new THREE.Color(bc).multiplyScalar(.6).getHex(), { noTex: true }), hoof = M(0x2a2420, { noTex: true }), L = .95;
-  quadLegs(g, m, .19, .58, L, legs, 1.35);
-  mesh(new THREE.BoxGeometry(.56, .56, 1.65), m, 0, L + .25, 0, g);
-  mesh(new THREE.BoxGeometry(.5, .5, .3), m, 0, L + .27, .78, g); mesh(new THREE.BoxGeometry(.52, .5, .3), m, 0, L + .27, -.75, g);
-  const nk = new THREE.Group(); nk.position.set(0, L + .4, .74); nk.rotation.x = .75; g.add(nk);
-  mesh(new THREE.BoxGeometry(.26, .74, .34), m, 0, .35, 0, nk); mesh(new THREE.BoxGeometry(.08, .74, .18), mm, 0, .38, -.14, nk);
-  const hd = new THREE.Group(); hd.position.set(0, L + .92, 1.36); hd.rotation.x = .55; g.add(hd);
-  mesh(new THREE.BoxGeometry(.25, .27, .6), m, 0, 0, 0, hd); mesh(new THREE.BoxGeometry(.21, .2, .18), dk, 0, -.03, .34, hd);
-  for (const s of [-1, 1]) { mesh(new THREE.ConeGeometry(.045, .15, 4), m, s * .08, .2, -.2, hd); mesh(new THREE.BoxGeometry(.03, .05, .05), B(0x111111), s * .13, .05, -.02, hd); mesh(new THREE.BoxGeometry(.02, .04, .04), B(0x111111), s * .07, -.06, .43, hd); }
-  const tail = mesh(new THREE.BoxGeometry(.12, .8, .12), mm, 0, L + .05, -.95, g); tail.rotation.x = -.35;
-  for (const l of legs) mesh(new THREE.BoxGeometry(.13, .1, .15), hoof, 0, -.33, 0, l);
+  quadLegs(g, m, .17, .56, L, legs, 2);
+  for (const l of legs) { const hf = ell(hoof, 0, -.33, .005, .042, .045, .048, l); hf.scale.y = .05 / (l.scale.y || 1); }
+  ell(m, 0, L + .3, 0, .3, .34, .64, g); ell(m, 0, L + .3, .5, .29, .36, .33, g); ell(m, 0, L + .33, -.5, .3, .35, .34, g); ell(m, 0, L + .1, 0, .22, .15, .48, g);
+  const nk = new THREE.Group(); nk.position.set(0, L + .42, .66); nk.rotation.x = .7; g.add(nk);
+  tube(m, .12, .19, .78, 0, .36, 0, nk);
+  for (let i = 0; i < 6; i++) ell(mm, 0, .1 + i * .12, -.13, .05, .09, .06, nk);
+  const hd = new THREE.Group(); hd.position.set(0, L + .98, 1.24); hd.rotation.x = -1.0; g.add(hd);
+  tube(m, .1, .14, .52, 0, -.08, 0, hd); ell(m, 0, .16, -.02, .14, .13, .15, hd); ell(dk, 0, -.34, .01, .1, .09, .11, hd);
+  for (const s of [-1, 1]) { cone(m, .045, .16, s * .07, .3, -.06, hd, 0, -s * .2); mesh(gEyeA, B(0x111111), s * .125, .1, .05, hd).scale.setScalar(1.4); mesh(gEyeA, B(0x111111), s * .04, -.4, .08, hd); }
+  const tail = cone(mm, .09, .85, 0, L + .15, -.88, g, -2.6); tail.scale.z = .7;
   const saddle = new THREE.Group(); saddle.visible = false; g.add(saddle);
-  mesh(new THREE.BoxGeometry(.64, .1, .66), M(0x5a2e1a), 0, L + .56, -.08, saddle); mesh(new THREE.BoxGeometry(.3, .16, .12), M(0x4a2414), 0, L + .66, .2, saddle);
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(.04, .42, .08), M(0x3a2010), s * .32, L + .33, -.08, saddle);
+  ell(M(0x5a2e1a), 0, L + .56, -.06, .3, .07, .34, saddle); ell(M(0x4a2414), 0, L + .64, .2, .12, .08, .06, saddle);
+  for (const s of [-1, 1]) tube(M(0x3a2010), .02, .02, .42, s * .3, L + .33, -.08, saddle);
   return { saddle };
 }
 function addHorseInt(a) {
@@ -1383,6 +1419,7 @@ function mountHorse(a) {
   P.ride = a; a.saddleG.visible = true; a.call = false; P.pos.x = a.g.position.x; P.pos.z = a.g.position.z; P.yaw = a.g.rotation.y + Math.PI; toast(`Montaste a ${a.name}. Shift: galopar · H: bajar`);
 }
 function dismount(quiet) {
+  if (P.drive) exitCar(quiet);
   const a = P.ride; if (!a) return; P.ride = null; const sx = Math.cos(P.yaw), sz = -Math.sin(P.yaw);
   for (const d of [1.4, -1.4]) { const nx = P.pos.x + sx * d, nz = P.pos.z + sz * d; if (H(nx, nz) > SEA - .5) { P.pos.x = nx; P.pos.z = nz; break; } }
   a.tx = a.g.position.x; a.tz = a.g.position.z; a.home = a.g.position.clone(); if (!quiet) toast(`Bajaste de ${a.name}`);
@@ -1417,6 +1454,83 @@ function horseAI(a, dt) {
   a.flee = 0; a.charge = 0; const h = a.home || a.g.position;
   if (Math.hypot(a.tx - h.x, a.tz - h.z) > 8) { a.tx = h.x; a.tz = h.z; }
   return false;
+}
+
+// ---------- Vehículos: autos y motos que se pueden manejar en la ciudad ----------
+const carEng = { o: null, g: null, f: null };
+function carEngOn(on) {
+  if (!ac) return;
+  if (on && !carEng.o) { carEng.o = ac.createOscillator(); carEng.o.type = 'sawtooth'; carEng.f = ac.createBiquadFilter(); carEng.f.type = 'lowpass'; carEng.f.frequency.value = 500; carEng.g = ac.createGain(); carEng.g.gain.value = 0; carEng.o.connect(carEng.f).connect(carEng.g).connect(ac.destination); carEng.o.start(); }
+  if (carEng.g) carEng.g.gain.setTargetAtTime(on ? .05 : 0, ac.currentTime, .15);
+}
+function carEngSet(v, moto) { if (!carEng.o) return; const t = ac.currentTime, r = Math.min(1, Math.abs(v) / 25); carEng.o.frequency.setTargetAtTime((moto ? 70 : 42) + r * (moto ? 170 : 110), t, .1); carEng.f.frequency.setTargetAtTime(380 + r * 1000, t, .1); }
+const vehBox = (c) => { const r = c.g.rotation.y, ca = Math.abs(Math.cos(r)), sa = Math.abs(Math.sin(r)), w = c.moto ? .4 : .95, l = c.moto ? 1.05 : 2.05; Object.assign(c.box, { x: c.g.position.x, z: c.g.position.z, hw: ca * w + sa * l, hd: sa * w + ca * l }); };
+function addDriveInt(c) {
+  c.home = [c.g.position.x, c.g.position.z, c.g.rotation.y];
+  if (!c.moto) { const lm = M(0xfff4c8, { emissive: 0xb09040, noTex: true }); for (const s of [-1, 1]) ell(lm, s * .62, .78, 2.03, .16, .09, .04, c.g); for (const s of [-1, 1]) ell(M(0x8a1010, { emissive: 0x400000, noTex: true }), s * .66, .8, -2.04, .14, .07, .03, c.g); }
+  ints.push({ pos: c.g.position, r: c.moto ? 3.2 : 3.6, on: () => cityG.visible && !P.drive && !(c.bat && (c.taken || at('c3bat'))), label: () => c.moto ? 'Subir a la moto' : 'Manejar el auto', act: () => enterCar(c) });
+}
+function enterCar(c) {
+  if (P.ride) dismount(true);
+  P.drive = c; c.v = 0; c.box.on = false; P.pos.set(c.g.position.x, groundAt(c.g.position.x, c.g.position.z), c.g.position.z); P.yaw = c.g.rotation.y + Math.PI; P.pitch = -.08; held.visible = false;
+  carEngOn(true); carEngSet(0, c.moto); tone(70, .5, 'sawtooth', .06, 150); stats.drives = (stats.drives || 0) + 1;
+  toast(`${c.moto ? 'Subiste a la moto' : 'Arrancaste el auto'}. W/S: acelerar y frenar · A/D: girar · Shift: turbo · Espacio: freno · E: bajar`);
+}
+function exitCar(quiet) {
+  const c = P.drive; if (!c) return; P.drive = null; c.v = 0; c.g.rotation.z = 0; carEngOn(false); if (state === 'play') held.visible = true;
+  vehBox(c); c.box.on = true; const r = c.g.rotation.y, gx = c.g.position.x, gz = c.g.position.z;
+  if (c.bat) c.pos.set(gx + Math.sin(r) * 2.7, 1.5, gz + Math.cos(r) * 2.7);
+  const w = c.moto ? .4 : .95, l = c.moto ? 1.05 : 2.05;
+  for (const [ax, az, d] of [[Math.cos(r), -Math.sin(r), w + 1], [Math.cos(r), -Math.sin(r), -(w + 1)], [Math.sin(r), Math.cos(r), l + 1], [Math.sin(r), Math.cos(r), -(l + 1)]]) { const nx = gx + ax * d, nz = gz + az * d; if (!boxHit(nx, nz, .4)) { P.pos.x = nx; P.pos.z = nz; break; } }
+  if (!quiet) toast(c.moto ? 'Te bajaste de la moto' : 'Te bajaste del auto');
+}
+const vehBlocked = (x, z, R) => Math.abs(x - CITY.x) > 100 || z - CITY.z < -100 || H(x, z) < SEA - 1.3 || boxHit(x, z, R) || colliders.some(k => k.on && Math.abs(x - k.x) < 4 && Math.abs(z - k.z) < 4 && Math.hypot(x - k.x, z - k.z) < k.r + R);
+function driveCar(dt, fwd, str, boost) {
+  const c = P.drive, max = (c.moto ? 24 : 20) * (boost ? 1.45 : 1), acc = (c.moto ? 14 : 11) * (boost ? 1.4 : 1);
+  if (dlg) fwd = 0;
+  if (fwd > 0) c.v = c.v < 0 ? c.v + 26 * dt : Math.min(Math.max(max, c.v - 20 * dt), c.v + acc * dt);
+  else if (fwd < 0) c.v = c.v > 0 ? c.v - 26 * dt : Math.max(-7, c.v - 8 * dt);
+  else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 5 * dt);
+  if (c.v > max) c.v = Math.max(max, c.v - 20 * dt);
+  if (keys.Space) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 30 * dt);
+  const turn = Math.max(-1, Math.min(1, c.v / 5));
+  P.yaw -= str * dt * (c.moto ? 2.3 : 1.8) * turn;
+  const sx = Math.sin(P.yaw), cz = Math.cos(P.yaw), nx = P.pos.x - sx * c.v * dt, nz = P.pos.z - cz * c.v * dt, sg = c.v >= 0 ? 1 : -1, L = c.moto ? .9 : 1.7, R = c.moto ? .35 : .85;
+  if (Math.abs(c.v) > .01) {
+    if (vehBlocked(nx, nz, R) || vehBlocked(nx - sx * L * sg, nz - cz * L * sg, R)) {
+      const s = Math.abs(c.v); if (s > 8) { shake = Math.min(1, s / 25); noise(.35, .3, 900); tone(90, .2, 'square', .08, 50); if (s > 13) { P.hp -= (s - 13) * 1.5; hudDirty = true; } }
+      c.v = -c.v * .25;
+    } else { P.pos.x = nx; P.pos.z = nz; }
+  }
+  // atropellar robots
+  if (Math.abs(c.v) > 5) for (const a of aliens) { if (a.dead || !a.g.visible) continue; const dx = a.g.position.x - P.pos.x, dz = a.g.position.z - P.pos.z; if (dx * dx + dz * dz < (R + .9 * a.sc) ** 2 && performance.now() - (a.carHit || 0) > 700) { a.carHit = performance.now(); hitAlien(a, Math.abs(c.v) * (a.boss ? 1 : 3), P.pos); c.v *= a.boss ? -.2 : .7; shake = .4; } }
+  P.pos.y = groundAt(P.pos.x, P.pos.z); P.vy = 0; P.ground = true;
+  c.g.position.set(P.pos.x, P.pos.y, P.pos.z); c.g.rotation.y = P.yaw + Math.PI; if (c.moto) c.g.rotation.z += ((-str * .3 * turn) - c.g.rotation.z) * Math.min(1, dt * 6);
+  carEngSet(c.v, c.moto);
+}
+function driveCam() {
+  const c = P.drive, h = c.moto ? 2.3 : 2.9; let b = c.moto ? 4.6 : 6.6; const sx = Math.sin(P.yaw), cz = Math.cos(P.yaw);
+  while (b > 1.2 && boxHit(P.pos.x + sx * b, P.pos.z + cz * b, .3)) b -= .5;
+  camera.position.set(P.pos.x + sx * b + (shake ? rand(-shake, shake) * .3 : 0), P.pos.y + h, P.pos.z + cz * b); camera.rotation.set(P.pitch - .18, P.yaw, 0);
+}
+function moto(x, z, rot, col) {
+  const g = new THREE.Group(); g.position.set(x, 1, z); g.rotation.y = rot; cityG.add(g);
+  const mb = M(col, { noTex: true }), blk = M(0x1a1a1a, { noTex: true }), chr = M(0xb8bcc0, { noTex: true });
+  for (const wz of [.72, -.68]) { const w = mesh(new THREE.TorusGeometry(.29, .09, 8, 18), blk, 0, .38, wz, g); w.rotation.y = Math.PI / 2; tube(chr, .12, .12, .1, 0, .38, wz, g, 0, Math.PI / 2); }
+  ell(mb, 0, .8, .22, .17, .15, .36, g); ell(blk, 0, .82, -.3, .15, .07, .34, g); ell(chr, 0, .52, 0, .13, .15, .3, g); ell(mb, 0, .6, -.74, .1, .05, .26, g); ell(mb, 0, .66, .78, .1, .05, .2, g);
+  tube(chr, .03, .03, .72, 0, .7, .6, g, .32); tube(blk, .025, .025, .78, 0, 1.02, .5, g, 0, Math.PI / 2);
+  ell(M(0xfff4c8, { emissive: 0xb09040, noTex: true }), 0, .92, .74, .08, .08, .05, g); tube(chr, .045, .055, .6, .15, .42, -.4, g, Math.PI / 2 + .12);
+  const box = addBox(x, z, .4, 1);
+  const c = { g, moto: true, bat: false, taken: false, hood: new THREE.Group(), mark: new THREE.Object3D(), pos: new V3(x, 1.5, z), box }; vehBox(c); cars.push(c); addDriveInt(c); return c;
+}
+for (const c of cars.slice()) if (!c.burnt) addDriveInt(c);
+{ // vehículos garantizados cerca del helicóptero caído, la plaza y el muelle
+  const spot = (cands) => cands.find(([dx, dz]) => !boxHit(CITY.x + dx, CITY.z + dz, 2.4));
+  let s = spot([[-16, -3], [-12, 3], [-8, -3], [-42, 3]]); if (s) { const c = car(CITY.x + s[0], CITY.z + s[1], Math.PI / 2, { c: 0x2a6ac0 }); addDriveInt(c); }
+  s = spot([[-36, 9], [-40, -6], [-24, 8], [-20, -8]]); if (s) moto(CITY.x + s[0], CITY.z + s[1], 0, 0xc0392b);
+  s = spot([[3, 30], [-3, 36], [3, 44], [-3, 20]]); if (s) moto(CITY.x + s[0], CITY.z + s[1], Math.PI, 0x2a2a2a);
+  s = spot([[-3, 74], [3, 70], [8, 78], [-8, 78]]); if (s) { const c = car(CITY.x + s[0], CITY.z + s[1], 0, { c: 0xe0e0d8 }); addDriveInt(c); }
+  s = spot([[60, -20], [57, -30], [63, -10], [57, 10]]); if (s) moto(CITY.x + s[0], CITY.z + s[1], 0, 0xd8a020);
 }
 
 // ---------- Entrada ----------
@@ -1462,7 +1576,7 @@ addEventListener('keydown', e => {
   }
   if (dlg) { if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') dlgNext(); if (e.code === 'KeyQ') dlgNo(); return; }
   switch (e.code) {
-    case 'KeyE': { const it = focusInteract(); if (it) it.act(); break; }
+    case 'KeyE': { if (P.drive) { exitCar(); break; } const it = focusInteract(); if (it) it.act(); break; }
     case 'KeyI': case 'Tab': openUI('pack', 'inv'); break;
     case 'KeyC': openUI('pack', 'craft'); break;
     case 'KeyM': openUI('map'); break;
@@ -1470,7 +1584,7 @@ addEventListener('keydown', e => {
     case 'KeyL': if (eq.acc === 'lamp') { lampOn = !lampOn; tone(1200, .05, 'square', .04); } else toast(inv.lamp ? 'Equipa la linterna en el inventario (I)' : 'No tienes linterna'); break;
     case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': equip(HOT()[+e.code.slice(5) - 1]); break;
     case 'KeyG': useEMP(); break;
-    case 'KeyH': horseKey(); break;
+    case 'KeyH': if (P.drive) exitCar(); else horseKey(); break;
   }
 });
 addEventListener('keyup', e => keys[e.code] = false);
@@ -1680,7 +1794,7 @@ function aimTarget(reach) {
   return best;
 }
 function attack() {
-  if (swingT > 0 || dlg || uiOpen) return; const w = WEAP[eq.weapon || 'hand']; swingT = swingMax = w.cd;
+  if (swingT > 0 || dlg || uiOpen || P.drive) return; const w = WEAP[eq.weapon || 'hand']; swingT = swingMax = w.cd;
   if (w.bow) { shoot(); return; }
   sfx.swing();
   const tg = aimTarget(w.reach); if (!tg) return;
@@ -2037,7 +2151,7 @@ const _cl = new V3(), CV = (x, y, z) => new V3(x, y, z);
 function playCine(shots, done, mood) {
   cineQ = { shots, i: -1, t: 0, done, mood }; state = 'cine'; mouseDown = false; for (const k in keys) keys[k] = false;
   if (dlg) { dlg = null; $('dlg').classList.remove('on'); }
-  $('cine').classList.add('on'); $('hud').classList.remove('on'); held.visible = false; nextShot();
+  exitCar(true); $('cine').classList.add('on'); $('hud').classList.remove('on'); held.visible = false; nextShot();
 }
 function nextShot() {
   const q = cineQ; q.i++; q.t = 0; const sh = q.shots[q.i]; if (!sh) { endCine(); return; }
@@ -2368,6 +2482,7 @@ function drawMap() {
   } else {
     for (const [p, n] of cityPlaces()) { const [a, b] = W(p.x, p.z); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
     if (at('c3bat')) for (const c of cars) if (c.bat && !c.taken) { const [a, b] = W(c.pos.x, c.pos.z); x.fillStyle = '#ffd060'; x.beginPath(); x.arc(a, b, 5 * f, 0, 7); x.fill(); txt('Batería', a, b - 9 * f, '#ffd060', 12); }
+    for (const c of cars) if (!c.burnt && !(c.bat && c.taken) && c !== P.drive) { const [a, b] = W(c.g.position.x, c.g.position.z); x.fillStyle = '#7fd8ff'; x.fillRect(a - 3 * f, b - 3 * f, 6 * f, 6 * f); }
     txt('Puerto Alba', S / 2, 46 * f, '#fff', 20);
   }
   if (P.cave) txt(`Estás en: ${P.cave.n}`, S / 2, S - 16 * f, '#ffe0b0', 16);
@@ -2917,6 +3032,7 @@ function fenceBlocks(x, z) { if (Math.hypot(x, z) < CR - .8) return false; const
 function updPlayer(dt) {
   let fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   if (TM.on) { fwd = TM.y; str = TM.x; }
+  if (P.drive) { driveCar(dt, fwd, str, keys.ShiftLeft || keys.ShiftRight || TM.run); fwd = str = 0; }
   const moving = (fwd || str) && !dlg, gy = P.cave ? 0 : H(P.pos.x, P.pos.z), inWater = !P.cave && gy < SEA + .15;
   const sprint = moving && (keys.ShiftLeft || keys.ShiftRight || TM.run) && P.sta > 2 && fwd > 0;
   let sp = sprint ? 8.6 : 4.8; if (P.ride) { sp = sprint ? 15.5 : 7.5; if (inWater) sp *= .6; } else if (eq.acc !== 'boots') { if (inWater) sp *= .55; if (P.zone === 3) sp *= .75; }
@@ -2932,14 +3048,14 @@ function updPlayer(dt) {
     P.bob += dt * (sprint ? 14 : 9);
   }
   if (sprint) P.sta = Math.max(0, P.sta - dt * (P.ride ? 6 : 22)); else P.sta = Math.min(100, P.sta + dt * (moving ? 10 : 18) * (P.zone === 2 && eq.acc !== 'canteen' ? .5 : 1));
-  for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
-  if (cityG.visible) for (const b of boxes) { if (!b.on) continue; const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
+  if (!P.drive) for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
+  if (cityG.visible && !P.drive) for (const b of boxes) { if (!b.on) continue; const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
   // robots y animales grandes también son sólidos
-  for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
+  if (!P.drive) for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
   for (const a of animals) if (!a.dead && a.rr >= .7 && a !== P.ride) pushOut(a.g.position.x, a.g.position.z, a.rr * .65 * a.g.scale.x);
   for (const w of tribals) if (w.g.visible) pushOut(w.g.position.x, w.g.position.z, .35);
   const g2 = P.cave ? groundAt(P.pos.x, P.pos.z) : Math.max(groundAt(P.pos.x, P.pos.z), SEA - 1.1);
-  if (keys.Space && P.ground && !dlg && P.sta > 5) { P.vy = P.ride ? 8.2 : 7.2; P.ground = false; P.sta -= 6; }
+  if (keys.Space && P.ground && !dlg && P.sta > 5 && !P.drive) { P.vy = P.ride ? 8.2 : 7.2; P.ground = false; P.sta -= 6; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
   if (P.pos.y <= g2) { P.pos.y = g2; P.vy = 0; P.ground = true; }
   else if (P.ground && P.vy <= 0 && P.pos.y - g2 < .6) P.pos.y = g2;
@@ -2952,7 +3068,7 @@ function updPlayer(dt) {
   if (P.hp <= 0) { P.hp = 0; die(); }
   const bob = moving && P.ground ? Math.sin(P.bob) * .05 : 0;
   camera.position.set(P.pos.x + (shake ? rand(-shake, shake) * .3 : 0), P.pos.y + (P.ride ? 2.7 : 1.65) + bob, P.pos.z);
-  camera.rotation.set(P.pitch, P.yaw, 0);
+  camera.rotation.set(P.pitch, P.yaw, 0); if (P.drive) driveCam();
   held.position.set(.38 + Math.cos(P.bob * .5) * (moving ? .015 : 0), -.33 + Math.abs(Math.sin(P.bob * .5)) * (moving ? .02 : 0), -.55);
   const k = swingT > 0 ? Math.sin((1 - swingT / swingMax) * Math.PI) : 0; held.rotation.set(-k * 1.1, k * .3, 0);
   if ((eq.weapon || 'hand') === 'spear') held.position.z = -.55 - k * .4;
@@ -3084,5 +3200,5 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-opt]
 $('saveBtn').addEventListener('click', () => saveGame(true));
 $('saveMenu').addEventListener('click', () => { const b = $('saveMenu'); if (saveGame(true, true)) { b.textContent = 'Guardado ✓ Volviendo al menú…'; setTimeout(() => location.reload(), 700); } else b.textContent = 'No se pudo guardar ahora'; });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, plots, saplings, get horse() { return horse; }, horseKey, tameHorse, craft, growTree, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
+if (location.hash === '#debug') window.dbg = { enterCar, exitCar, get drive() { return P.drive; }, makeAnimal, makeNPC, P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, plots, saplings, get horse() { return horse; }, horseKey, tameHorse, craft, growTree, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
 }
