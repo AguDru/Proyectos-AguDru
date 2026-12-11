@@ -581,12 +581,14 @@ function caveInside(cv, x, z, m = .6) { const dx = x - cv.c.x, dz = z - cv.c.z; 
 function baseH(x, z) { const cv = caveAt(x, z); return cv ? cv.c.y : H(x, z); }
 const gOreR = new THREE.DodecahedronGeometry(.75, 0), gOreC = new THREE.OctahedronGeometry(.22, 0), gIce = new THREE.BoxGeometry(1.25, 1.4, 1), gRub = new THREE.DodecahedronGeometry(.85, 0);
 function makeOre(cv, kind, x, z) {
-  const O = ORE[kind], g = new THREE.Group(); g.position.set(x, cv.c.y, z); g.visible = false; scene.add(g); cv.objs.push(g);
-  const base = mesh(gOreR, M(cv.def.ice ? 0x8a98a4 : 0x55504a), 0, .45, 0, g); base.scale.set(1.3, .9, 1.1); base.rotation.y = rand(0, 3);
+  // veta incrustada en la pared: una mancha de roca con trozos brillantes que asoman
+  const a0 = Math.atan2(z - cv.c.z, x - cv.c.x), wr = cv.rf(a0) * .93, hy = rand(1, 1.9), wx = cv.c.x + Math.cos(a0) * wr, wz = cv.c.z + Math.sin(a0) * wr;
+  const O = ORE[kind], g = new THREE.Group(); g.position.set(wx, cv.c.y + hy, wz); g.rotation.y = Math.atan2(-Math.cos(a0), -Math.sin(a0)); g.visible = false; scene.add(g); cv.objs.push(g);
+  const oc = new THREE.Color(O.c), base = mesh(gOreR, M(new THREE.Color(cv.def.col).lerp(oc, kind === 'coal' ? 0 : .25).multiplyScalar(kind === 'coal' ? .85 : .7).getHex()), 0, 0, -.25, g); base.scale.set(1.5, 1.1, .45); base.rotation.z = rand(0, 3);
   const chunks = new THREE.Group(); g.add(chunks);
-  const cm = kind === 'crystal' ? B(O.c) : kind === 'gold' ? M(O.c, { emissive: 0x403000 }) : M(O.c);
-  for (let i = 0; i < 6; i++) { const a = rand(0, 6.28), m = mesh(gOreC, cm, Math.cos(a) * .62, rand(.4, 1.1), Math.sin(a) * .62, chunks); m.rotation.set(rand(0, 3), rand(0, 3), 0); if (kind === 'crystal') m.scale.set(.7, 2.3, .7); }
-  const o = { cv, kind, g, chunks, hp: 3, regrow: 0, pos: new V3(x, cv.c.y + .7, z) }; addCol(x, z, .95);
+  const cm = kind === 'crystal' ? B(O.c) : (kind === 'coal' ? new THREE.MeshPhongMaterial({ color: 0x232326, emissive: 0x1c1c24, specular: 0x9090a0, shininess: 60, flatShading: true }) : M(O.c, { emissive: oc.clone().multiplyScalar(.55).getHex(), noTex: true }));
+  for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 + rand(-.3, .3), r = rand(.1, .85), m = mesh(gOreC, cm, Math.cos(a) * r, Math.sin(a) * r * .75, rand(.02, .14), chunks); m.rotation.set(rand(-.5, .5) + Math.PI / 2, rand(0, 3), rand(-.4, .4)); m.scale.set(1.1, kind === 'crystal' ? 2.4 : 1.5, 1.1); }
+  const o = { cv, kind, g, chunks, hp: 3, regrow: 0, pos: new V3(cv.c.x + Math.cos(a0) * (wr - .35), cv.c.y + hy, cv.c.z + Math.sin(a0) * (wr - .35)) };
   ores.push(o); return o;
 }
 // Pared (hielo o derrumbe) que cierra una parte de la cueva, de pared a pared
@@ -654,9 +656,9 @@ function fadeJump(fn) { const f = $('fade'); f.style.transition = 'opacity .35s'
 function enterCave(cv) {
   if (caveBusy) return; dismount(true); caveBusy = true;
   fadeJump(() => {
-    caveBusy = false; P.cave = cv; setCaveVis(cv); P.pos.copy(cv.spawn); P.vy = 0; P.yaw = Math.atan2(-(cv.c.x - cv.spawn.x), -(cv.c.z - cv.spawn.z)); P.pitch = 0;
+    caveBusy = false; P.cave = cv; setCaveVis(cv); caveMobs(cv); P.pos.copy(cv.spawn); P.vy = 0; P.yaw = Math.atan2(-(cv.c.x - cv.spawn.x), -(cv.c.z - cv.spawn.z)); P.pitch = 0;
     caveLight.position.set(cv.c.x, cv.c.y + 7, cv.c.z); caveLight.color.set(cv.def.light); hudDirty = true; tone(200, .5, 'sine', .08, 110);
-    if (!flags['cv_' + cv.id]) { flags['cv_' + cv.id] = true; toast(`${cv.n}: pica las vetas de colores con un pico`); if (eq.acc !== 'lamp' && eq.acc !== 'helmet') setTimeout(() => toast('Está oscuro: equipa la linterna (I) y enciéndela con L'), 1500); }
+    if (!flags['cv_' + cv.id]) { flags['cv_' + cv.id] = true; toast(`${cv.n}: busca las vetas brillantes en las paredes y pícalas con un pico. ¡Cuidado con lo que vive aquí!`); if (eq.acc !== 'lamp' && eq.acc !== 'helmet') setTimeout(() => toast('Está oscuro: equipa la linterna (I) y enciéndela con L'), 1500); }
   });
 }
 function exitCave(cv) {
@@ -785,11 +787,15 @@ const ITEMS = {
   sapling: { n: 'Brote de árbol', t: 'mat', d: 'Sale al talar árboles. Plántalo desde Fabricar (C).' },
   corn: { n: 'Maíz', t: 'food', d: '+14 hambre. Asado es mejor.', food: 14 }, carrot: { n: 'Zanahoria', t: 'food', d: '+16 hambre, +3 salud. A los caballos les encanta.', food: 16, hp: 3 },
   roastcorn: { n: 'Maíz asado', t: 'food', d: '+30 hambre, +6 salud', food: 30, hp: 6 }, soup: { n: 'Sopa de verduras', t: 'food', d: '+50 hambre, +14 salud', food: 50, hp: 14 },
-  saddle: { n: 'Montura', t: 'tool', d: 'Para montar tu caballo (H).' }
+  saddle: { n: 'Montura', t: 'tool', d: 'Para montar tu caballo (H).' },
+  laser: { n: 'Rifle láser', t: 'weapon', d: 'Robado a un robot. Dispara rayos a distancia (clic). Usa celdas de energía. Daño 28.' },
+  hammer: { n: 'Martillo de bruto', t: 'weapon', d: 'Arrancado a un robot Bruto. Lento pero devastador. Daño 75.' },
+  cell: { n: 'Celdas de energía', t: 'ammo', d: 'Munición del rifle láser. La sueltan los robots y hay en los cofres robot.' }
 };
 const WEAP = { hand: { n: 'Manos', dmg: 8, reach: 2.1, cd: .45, chop: 0 }, axe: { n: 'Hacha', dmg: 18, reach: 2.7, cd: .55, chop: 1 }, spear: { n: 'Lanza', dmg: 32, reach: 3.7, cd: .65, chop: 0 }, machete: { n: 'Plasma', dmg: 50, reach: 3, cd: .45, chop: 2 },
-  pick: { n: 'Pico', dmg: 12, reach: 2.7, cd: .5, chop: 0, mine: 1 }, ironpick: { n: 'Pico', dmg: 16, reach: 2.7, cd: .45, chop: 0, mine: 2 }, bow: { n: 'Arco', dmg: 30, reach: 2, cd: .7, chop: 0, bow: true }, sword: { n: 'Espada', dmg: 40, reach: 2.9, cd: .4, chop: 0 } };
-const HOT = () => ['hand', 'axe', 'spear', 'machete', inv.ironpick ? 'ironpick' : 'pick', 'bow', 'sword'];
+  pick: { n: 'Pico', dmg: 12, reach: 2.7, cd: .5, chop: 0, mine: 1 }, ironpick: { n: 'Pico', dmg: 16, reach: 2.7, cd: .45, chop: 0, mine: 2 }, bow: { n: 'Arco', dmg: 30, reach: 2, cd: .7, chop: 0, bow: true }, sword: { n: 'Espada', dmg: 40, reach: 2.9, cd: .4, chop: 0 },
+  laser: { n: 'Láser', dmg: 28, reach: 2, cd: .3, chop: 0, laser: true }, hammer: { n: 'Martillo', dmg: 75, reach: 3, cd: 1.05, chop: 0 } };
+const HOT = () => ['hand', 'axe', 'spear', 'machete', inv.ironpick ? 'ironpick' : 'pick', 'bow', 'sword', 'laser', 'hammer'];
 let hudDirty = true;
 function give(id, n) { inv[id] = (inv[id] || 0) + n; hudDirty = true; if (n > 0 && ITEMS[id]) toast(`+${n} ${ITEMS[id].n}`, false); }
 
@@ -803,6 +809,8 @@ const views = {};
   for (const [k, c] of [['pick', 0x8c8c8c], ['ironpick', 0xc9d2d8]]) { views[k] = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .05, .62), mTrunk, 0, 0, -.1, views[k]); const hd = mesh(new THREE.BoxGeometry(.5, .06, .07), M(c), 0, .02, -.38, views[k]); hd.rotation.z = 0; }
   views.bow = new THREE.Group(); { const arc = mesh(new THREE.TorusGeometry(.38, .02, 4, 14, Math.PI), mTrunk, 0, 0, -.3, views.bow); arc.rotation.z = Math.PI / 2; mesh(new THREE.BoxGeometry(.006, .76, .006), M(0xe8e0c8), -.04, 0, -.3, views.bow); }
   views.sword = new THREE.Group(); mesh(new THREE.BoxGeometry(.05, .05, .18), M(0x5a3a22), 0, 0, 0, views.sword); mesh(new THREE.BoxGeometry(.22, .04, .04), M(0x8a6a3c), 0, 0, -.1, views.sword); mesh(new THREE.BoxGeometry(.05, .015, .7), M(0xd0d8de), 0, 0, -.46, views.sword);
+  views.laser = new THREE.Group(); mesh(new THREE.BoxGeometry(.08, .1, .55), M(0x2b2f36), 0, 0, -.2, views.laser); mesh(new THREE.CylinderGeometry(.03, .035, .35, 8), M(0x50565f), 0, .02, -.6, views.laser).rotation.x = Math.PI / 2; mesh(new THREE.BoxGeometry(.04, .04, .3), B(0x6fe0ff), 0, .07, -.25, views.laser); mesh(new THREE.BoxGeometry(.05, .16, .06), M(0x2b2f36), 0, -.1, -.05, views.laser);
+  views.hammer = new THREE.Group(); mesh(new THREE.CylinderGeometry(.03, .03, .8, 6), M(0x2b2f36), 0, 0, -.25, views.hammer).rotation.x = Math.PI / 2; const hh = mesh(new THREE.SphereGeometry(.16, 10, 7), M(0x4e5a48), 0, 0, -.68, views.hammer); hh.scale.set(1.4, 1, 1); mesh(new THREE.BoxGeometry(.46, .05, .05), B(0xff8a20), 0, 0, -.68, views.hammer);
   views.bow.rotation.y = .2;
   for (const k in views) { views[k].visible = false; held.add(views[k]); } }
 let swingT = 0, swingMax = .5;
@@ -811,27 +819,83 @@ let swingT = 0, swingMax = .5;
 const aliens = [];
 const gAB = new THREE.BoxGeometry(.75, .95, .5), gAH = new THREE.BoxGeometry(.5, .4, .45), gAV = new THREE.BoxGeometry(.42, .1, .05), gAN = new THREE.CylinderGeometry(.02, .02, .3, 4), gAE = new THREE.SphereGeometry(.06, 5, 4), gAC = new THREE.CircleGeometry(.12, 10), gAL = new THREE.BoxGeometry(.14, .9, .14);
 gAL.translate(0, -.45, 0);
+// Tipos de robot: soldado, explorador (rápido), bruto (tanque) y dron volador
+const gRB = new THREE.SphereGeometry(1, 12, 8), _gRT = {};
+const RE = (m, x, y, z, sx, sy, sz, p) => { const e = mesh(gRB, m, x, y, z, p); e.scale.set(sx, sy, sz); return e; };
+const RT = (m, rt, rb, h, x, y, z, p, rx = 0, rz = 0) => { const k = rt + '_' + rb + '_' + h, gg = _gRT[k] || (_gRT[k] = new THREE.CylinderGeometry(rt, rb, h, 10)); const c = mesh(gg, m, x, y, z, p); c.rotation.set(rx, 0, rz); return c; };
+const RTYPE = {
+  soldier: { n: 'Soldado', hp: 40, sp: [3.1, 4.3], dmg: 9, sc: 1, col: 0x6c737d, eye: 0xff3b30, core: 0x58c8ff },
+  scout: { n: 'Explorador', hp: 22, sp: [5.2, 6], dmg: 6, sc: .82, col: 0x9aa6b0, eye: 0x40e0ff, core: 0x40e0ff },
+  brute: { n: 'Bruto', hp: 115, sp: [2.2, 2.6], dmg: 17, sc: 1.32, col: 0x4e5a48, eye: 0xff8a20, core: 0xff8a20 },
+  drone: { n: 'Dron', hp: 18, sp: [4.6, 5.4], dmg: 5, sc: 1, col: 0x3a4250, eye: 0xff2050, core: 0xff2050 },
+};
+function pickRType(o) {
+  if (o.boss) return 'soldier'; if (o.type) return o.type;
+  const late = reached('spear') || inCity(), r = Math.random();
+  return r < .2 ? 'scout' : r < .34 ? 'drone' : late && r < .5 ? 'brute' : 'soldier';
+}
+function buildRobot(g, type, mat, boss) {
+  const T = RTYPE[type], dk = M(0x23272e, { noTex: true }), lt = M(new THREE.Color(T.col).multiplyScalar(1.35).getHex(), { noTex: true }), eye = B(boss ? 0xffb347 : T.eye), legs = [], arms = [];
+  let body = g;
+  if (type === 'drone') {
+    body = new THREE.Group(); body.position.y = 1.5; g.add(body);
+    RE(mat, 0, 0, 0, .34, .26, .34, body); RE(dk, 0, -.16, 0, .22, .12, .22, body); RE(eye, 0, 0, .3, .1, .1, .06, body);
+    const ring = mesh(new THREE.TorusGeometry(.42, .035, 6, 20), dk, 0, .02, 0, body); ring.rotation.x = Math.PI / 2;
+    const rot = [];
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + .785, x = Math.cos(a) * .55, z = Math.sin(a) * .55; RT(dk, .025, .025, .3, Math.cos(a) * .4, .06, Math.sin(a) * .4, body, Math.PI / 2, 0).rotation.y = -a; RT(dk, .03, .03, .1, x, .1, z, body);
+      const r = mesh(new THREE.CylinderGeometry(.2, .2, .012, 12), B(0x8a95a5, { transparent: true, opacity: .45 }), x, .16, z, body); rot.push(r); }
+    for (let k = 0; k < 2; k++) { const l = new THREE.Group(); l.position.set(k ? .12 : -.12, -.2, .1); body.add(l); RT(dk, .02, .015, .28, 0, -.14, 0, l); legs.push(l); }
+    for (let k = 0; k < 2; k++) { const l = new THREE.Group(); body.add(l); arms.push(l); }
+    return { legs, arms, body, rot };
+  }
+  const W = type === 'brute' ? 1.4 : type === 'scout' ? .75 : 1, hip = type === 'brute' ? .86 : .95;
+  // piernas
+  for (const s of [-1, 1]) {
+    const L = new THREE.Group(); L.position.set(s * .17 * W, hip, 0); g.add(L); legs.push(L);
+    RT(mat, .1 * W, .08 * W, .44, 0, -.22, 0, L); RE(dk, 0, -.46, .02, .09 * W, .09, .09 * W, L);
+    RT(mat, .08 * W, .065 * W, .42, 0, -.68, 0, L); RE(dk, 0, -hip + .05, .06, .11 * W, .06, .18 * W, L);
+  }
+  RE(dk, 0, hip + .06, 0, .27 * W, .13, .18 * W, g);                                   // cadera
+  const ty = hip + .5;
+  RE(mat, 0, ty, 0, .34 * W, .42, .25 * W, g); RE(dk, 0, ty - .32, 0, .2 * W, .14, .16 * W, g); // torso y abdomen
+  if (type !== 'scout') RE(lt, 0, ty + .08, .16 * W, .27 * W, .24, .1, g);                // pechera
+  mesh(gAC, B(boss ? 0xffb347 : T.core), 0, ty - .04, .26 * W + .02, g);                   // núcleo
+  RT(dk, .07, .09, .16, 0, ty + .48, 0, g);                                               // cuello
+  const hy = ty + .66;
+  if (type === 'scout') { RE(mat, 0, hy, 0, .17, .17, .17, g); RE(eye, 0, hy, .14, .09, .09, .05, g); RE(dk, 0, hy, .12, .12, .12, .04, g).position.z = .1; }
+  else if (type === 'brute') { RE(mat, 0, hy - .08, .04, .2, .15, .19, g); RE(eye, 0, hy - .06, .2, .15, .035, .04, g); }
+  else { RE(mat, 0, hy, 0, .21, .2, .21, g); RE(eye, 0, hy + .02, .16, .16, .045, .06, g); RT(dk, .015, .015, .3, .12, hy + .3, 0, g); RE(eye, .12, hy + .47, 0, .05, .05, .05, g); }
+  // brazos (pivotan en el hombro)
+  const sx = (type === 'brute' ? .55 : .42) * (type === 'scout' ? .8 : 1), sy = ty + .3;
+  for (const s of [-1, 1]) {
+    RE(type === 'brute' ? lt : mat, s * sx, sy, 0, .14 * W, .13 * W, .14 * W, g);       // hombrera
+    const A = new THREE.Group(); A.position.set(s * (sx + .04), sy, 0); g.add(A); arms.push(A);
+    RT(mat, .075 * W, .065 * W, .4, 0, -.2, 0, A); RE(dk, 0, -.42, 0, .07 * W, .07 * W, .07 * W, A);
+    RT(mat, .065 * W, .055 * W, .38, 0, -.62, 0, A);
+    if (type === 'brute') RE(dk, 0, -.88, 0, .14, .13, .14, A); else { RE(dk, 0, -.85, 0, .07, .08, .06, A); for (const f of [-1, 1]) RT(dk, .015, .01, .14, f * .04, -.95, .03, A, 0, f * .2); }
+  }
+  if (type === 'scout') for (const s of [-1, 1]) RT(dk, .015, .015, .45, s * .1, ty + .2, -.25, g, .5);   // antenas traseras
+  return { legs, arms, body, rot: null };
+}
 function spawnAlien(cx, cz, dmin = 28, dmax = 44, o = {}) {
   let x, z, ok = false;
   for (let i = 0; i < 30 && !ok; i++) { const a = rand(0, 6.28), d = rand(dmin, dmax); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; const cv = caveAt(x, z); ok = cv ? caveInside(cv, x, z, 1) : H(x, z) > SEA + .4 && !boxHit(x, z, 1.2) && !(cityG.visible && Math.hypot(x - METRO.x, z - METRO.z) < 16) && (!fire.visible || Math.hypot(x - fire.position.x, z - fire.position.z) > 9); }
   if (!ok) return null;
-  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: o.boss ? 0x8a5a3a : 0x6c737d, emissive: 0x000000 });
-  mesh(gAB, mat, 0, 1.2, 0, g); mesh(gAH, mat, 0, 1.98, 0, g);
-  mesh(gAV, B(0xff3b30), 0, 2, .26, g); mesh(gAN, M(0x2b2f36), .14, 2.35, 0, g); mesh(gAE, B(0xff3b30), .14, 2.55, 0, g); mesh(gAC, B(o.boss ? 0xffb347 : 0x58c8ff), 0, 1.3, .29, g);
-  const legs = [], arms = [];
-  for (const s of [-.22, .22]) legs.push(mesh(gAL, mat, s, .9, 0, g));
-  for (const s of [-.55, .55]) { const a = mesh(gAL, mat, s, 1.6, .1, g); a.scale.y = 1.2; arms.push(a); }
-  const sc = o.boss ? 2.3 : 1; g.scale.setScalar(sc);
+  const type = pickRType(o), T = RTYPE[type], g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: o.boss ? 0x8a5a3a : T.col, emissive: 0x000000 });
+  const { legs, arms, body, rot } = buildRobot(g, type, mat, o.boss);
+  const sc = o.boss ? 2.3 : T.sc; g.scale.setScalar(sc);
   if (o.boss) { const t = label(o.name || 'Centinela', '#ffb347', 3); t.position.y = 3; g.add(t); }
   g.position.set(x, baseH(x, z), z); scene.add(g);
-  const a = { raid: !!o.raid, amb: !!o.amb, rise: o.rise || 0, g, mat, legs, arms, hp: o.boss ? 420 : 40, max: o.boss ? 420 : 40, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(3.1, 4.3), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), pat: !!o.pat, boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
+  const RTIP = { scout: 'Explorador: un robot pequeño y muy rápido. Ataca seguido pero aguanta poco.', brute: 'Bruto: lento, enorme y muy resistente. Golpea fuerte: mantén distancia.', drone: 'Dron: vuela bajo y da descargas eléctricas. Se rompe fácil.' };
+  if (!o.boss && RTIP[type] && !flags['rt_' + type]) { flags['rt_' + type] = true; setTimeout(() => toast('Nuevo robot · ' + RTIP[type], true), 400); }
+  const a = { type, dmg: T.dmg, body, rot, raid: !!o.raid, amb: !!o.amb, rise: o.rise || 0, g, mat, legs, arms, hp: o.boss ? 420 : T.hp, max: o.boss ? 420 : T.hp, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(T.sp[0], T.sp[1]), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), pat: !!o.pat, boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
   aliens.push(a); return a;
 }
 function hitAlien(a, d, from) {
   if (a.dead) return; a.hp -= d; a.flash = .15; sfx.hit(); const p = a.g.position.clone(); p.y += 1.4 * a.sc; burst(p, 0xffd35a, 8, 3, .08);
   const k = a.g.position.clone().sub(from || P.pos).setY(0).normalize().multiplyScalar(a.boss ? .2 : 1.2); if (!P.cave || caveInside(P.cave, a.g.position.x + k.x, a.g.position.z + k.z)) a.g.position.add(k);
   if (a.hp <= 0 && !a.dead) {
-    a.dead = 1.2; stats.kills++; burst(p, 0x9aa0a6, 14, 5, .16); burst(p, 0xff9a30, 10, 4, .12); sfx.boomS();
+    a.dead = 1.2; stats.kills++; robotDrop(a, a.g.position.clone()); burst(p, 0x9aa0a6, 14, 5, .16); burst(p, 0xff9a30, 10, 4, .12); sfx.boomS();
     if (a.raid) stats.raidK++; if (a.amb) stats.ambK++; if (a.pat) stats.patK = (stats.patK || 0) + 1; if (!from && Math.random() < .7) give('scrap', 1);
     if (a.boss && a.jam) { sfx.boom(); give('scrap', 5); toast('¡Centinela urbano destruido!'); }
     else if (a.boss) { sfx.boom(); give('armor', 1); give('stone', 4); toast('¡Centinela destruido! Su chatarra sirve de armadura'); sideDone('sentinel'); }
@@ -1232,6 +1296,24 @@ function makeAnimal(kind, x, z) {
     if (her) { tube(bm, .03, .045, .5, 0, L + .4, .18, g, .25); ell(bm, 0, L + .66, .25, .06, .06, .08, g); cone(M(0xd8a020), .025, .3, 0, L + .64, .42, g, Math.PI / 2); for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .04, L + .68, .28, g); }
     else { ell(M(0x2a6a3a), 0, L + .3, .18, .09, .09, .1, g); ell(M(0xe0a020), 0, L + .28, .3, .045, .02, .06, g); for (const s of [-1, 1]) mesh(gEyeA, B(0x111111), s * .06, L + .33, .24, g); }
     a = her ? { hp: 10, h: .9, rr: .45, walk: .8, run: 7, meat: 1, feather: 2, n: 'Garza', shy: 10 } : { hp: 6, h: .3, rr: .4, walk: .9, run: 6, meat: 1, feather: 2, n: 'Pato', shy: 7 };
+  } else if (kind === 'spider') {     // araña gigante de las cuevas
+    const m = M(0x2a2220), dk = M(0x141010), red = B(0xff3030);
+    ell(m, 0, .42, -.32, .34, .27, .4, g); ell(M(0x6a1a14), 0, .55, -.38, .14, .06, .2, g); ell(m, 0, .38, .14, .2, .16, .2, g);
+    for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) mesh(gEyeA, red, s * (.05 + k * .03), .45 + (k === 1 ? .03 : 0), .32, g).scale.setScalar(1.6); cone(dk, .03, .14, s * .06, .3, .36, g, 2.4); }
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const L = new THREE.Group(); L.position.set(s * .15, .42, .22 - k * .14); L.rotation.y = s * (.3 - k * .25); g.add(L);
+      tube(m, .035, .03, .45, s * .2, .1, 0, L, 0, s * -1.1); tube(m, .03, .015, .5, s * .42, -.15, 0, L, 0, s * .45); legs.push(L); }
+    a = { hp: 34, h: .45, rr: .7, walk: 1.2, run: 6.2, meat: 0, n: 'Araña gigante', dmg: 8, agg: 11, atk: 1.1 };
+  } else if (kind === 'vbat') {      // murciélago vampiro: baja en picada y muerde
+    const m = M(0x3a2a2e), wm = M(0x2a1c20, { side: THREE.DoubleSide });
+    ell(m, 0, 0, 0, .16, .15, .2, g); ell(m, 0, .1, .17, .11, .1, .1, g); for (const s of [-1, 1]) { cone(m, .04, .13, s * .06, .22, .15, g); mesh(gEyeA, B(0xff4040), s * .04, .12, .26, g); cone(M(0xf2efe6), .012, .05, s * .025, .03, .25, g, Math.PI); }
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.x = s * .1; g.add(w); ell(wm, s * .32, 0, -.02, .34, .02, .17, w); cone(m, .02, .5, s * .3, .02, .1, w, 0, s * Math.PI / 2); legs.push(w); }
+    a = { hp: 14, h: 0, rr: .5, walk: 2, run: 7.5, meat: 0, n: 'Murciélago vampiro', dmg: 5, agg: 13, atk: 1.4, vbat: true };
+  } else if (kind === 'beetle') {    // escarabajo de cristal: lento y blindado
+    const m = M(0x2a4a5a, { emissive: 0x08202a }), cr = B(0x8fe8ff), L = .3; quadLegs(g, M(0x1a2228), .28, .25, L, legs, .7);
+    ell(m, 0, L + .25, -.05, .42, .3, .55, g); ell(M(0x1a2228), 0, L + .18, .48, .2, .15, .17, g);
+    for (let k = 0; k < 5; k++) { const c = cone(cr, .07, .35, rand(-.25, .25), L + .5, rand(-.4, .3), g); c.rotation.set(rand(-.4, .4), 0, rand(-.4, .4)); }
+    for (const s of [-1, 1]) { cone(M(0x111111), .04, .25, s * .1, L + .15, .68, g, Math.PI / 2, s * .4); mesh(gEyeA, B(0x8fe8ff), s * .1, L + .25, .6, g).scale.setScalar(1.5); }
+    a = { hp: 85, h: .55, rr: .85, walk: .9, run: 3.6, meat: 0, n: 'Escarabajo de cristal', dmg: 13, agg: 9, atk: 1.6 };
   } else if (kind === 'horse') {
     const ci = horseCi >= 0 ? horseCi : Math.random() * HORSE_COL.length | 0; horseCi = -1; const hb = buildHorse(g, legs, ci);
     a = { hp: 60, h: 1.3, rr: .9, walk: 1.5, run: 10, meat: 4, hide: 2, n: 'Caballo', ci, saddleG: hb.saddle };
@@ -1261,7 +1343,7 @@ function hitAnimal(a, d) {
   if (a.tame) return;
   a.hp -= d; sfx.hit(); _a.copy(a.g.position).setY(a.g.position.y + a.h); burst(_a, 0xb02a2a, 6, 2, .07);
   if (a.hp <= 0 && !a.dead) {
-    a.dead = 1; stats.hunt++; if (a.kind === 'boar') stats.boars++; give('meat', a.meat); if (a.hide) give('hide', a.hide); if (a.feather) give('feather', a.feather); toast(`Cazaste: ${a.n}`);
+    a.dead = 1; stats.hunt++; if (a.kind === 'boar') stats.boars++; if (a.meat) give('meat', a.meat); if (a.cave) { stats.caveK = (stats.caveK || 0) + 1; if (a.kind === 'beetle') give('crystal', 1); else if (a.kind === 'spider') give('fiber', 2); } if (a.hide) give('hide', a.hide); if (a.feather) give('feather', a.feather); toast(`Cazaste: ${a.n}`);
     if (a.alpha) { const q = sq('alpha'); if (q.st === 'active') { q.st = 'ret'; toast('El lobo alfa cayó. Vuelve con Tukan.'); hudDirty = true; } }
     return;
   }
@@ -1269,12 +1351,41 @@ function hitAnimal(a, d) {
   else if ((a.kind === 'boar' || a.kind === 'goat') && Math.random() < .55) { a.charge = 2.5; toast(`¡${a.kind === 'boar' ? 'El jabalí' : 'La cabra'} te embiste!`, true); } else a.flee = 4;
 }
 let faunaT = 20;
+// Criaturas de las cuevas: aparecen al entrar y atacan si te acercas
+const CAVE_MOBS = { bosque: ['spider', 'vbat', 'spider'], desierto: ['spider', 'vbat', 'vbat', 'spider'], montanas: ['beetle', 'vbat', 'spider'] };
+function caveMob(cv, near) {
+  if (animals.filter(a => a.cave === cv && !a.dead).length >= (CAVE_MOBS[cv.id] || ['spider', 'vbat']).length + 1) return;
+  const list = CAVE_MOBS[cv.id] || ['spider', 'vbat'], kind = list[Math.random() * list.length | 0];
+  for (let i = 0; i < 20; i++) { const an = rand(0, 6.28), r = rand(3, 11), x = cv.c.x + Math.cos(an) * r, z = cv.c.z + Math.sin(an) * r;
+    const dp = Math.hypot(x - P.pos.x, z - P.pos.z); if (!caveInside(cv, x, z, 1) || dp < (near ? 6 : 8) || (near && dp > 13) || Math.hypot(x - cv.spawn.x, z - cv.spawn.z) < 6) continue;
+    const a = makeAnimal(kind, x, z); a.cave = cv; a.g.position.y = cv.c.y; a.tx = x; a.tz = z; if (near) { a.warned = false; toast(near === true ? 'Algo se mueve en la oscuridad…' : '', true); } return a; }
+}
+function caveMobs(cv) { const n = (CAVE_MOBS[cv.id] || ['spider', 'vbat']).length; for (let i = animals.filter(a => a.cave === cv && !a.dead).length; i < n; i++) caveMob(cv); }
+function caveAI(a, dt) {
+  const g = a.g, cv = a.cave; g.visible = P.cave === cv; if (!g.visible) return;
+  const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1; a.cd -= dt;
+  let mx = 0, mz = 0, sp = 0;
+  if (a.back > 0) { a.back -= dt; mx = -dx / d; mz = -dz / d; sp = a.run * .8; }
+  else if (state === 'play' && !dlg && (d < a.agg || a.charge > 0)) {
+    a.charge = Math.max(0, a.charge - dt); mx = dx / d; mz = dz / d; sp = d > a.rr + .5 ? a.run : 0;
+    if (!a.warned) { a.warned = true; toast(`¡Cuidado! ${a.n}`, true); sfx.growl(); }
+    if (d < a.rr + .9 && a.cd <= 0) { a.cd = a.atk; hurt(a.dmg); if (a.vbat) a.back = rand(.8, 1.4); if (a.kind === 'spider' && Math.random() < .3) { P.sta = Math.max(0, P.sta - 25); toast('La araña te envenenó: pierdes energía'); } }
+  } else {
+    const tx = a.tx - g.position.x, tz = a.tz - g.position.z, td = Math.hypot(tx, tz);
+    if (td < .5) { a.wait -= dt; if (a.wait <= 0) { const an = rand(0, 6.28), r = rand(2, 11), nx = cv.c.x + Math.cos(an) * r, nz = cv.c.z + Math.sin(an) * r; if (caveInside(cv, nx, nz, 1)) { a.tx = nx; a.tz = nz; } a.wait = rand(1.5, 5); } }
+    else { mx = tx / td; mz = tz / td; sp = a.walk; }
+  }
+  if (sp) { const nx = g.position.x + mx * sp * dt, nz = g.position.z + mz * sp * dt; if (caveInside(cv, nx, nz, .5)) { g.position.x = nx; g.position.z = nz; } else { a.tx = g.position.x; a.tz = g.position.z; } g.rotation.y = Math.atan2(mx, mz); }
+  if (a.vbat) { g.position.y = cv.c.y + (a.back > 0 || d > a.agg ? 3.2 : 1.55) + Math.sin(a.t * 4) * .25; const f = Math.sin(a.t * 18) * .7; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; a.h = 0; }
+  else { g.position.y = cv.c.y; const sw = sp ? Math.sin(a.t * (8 + sp * 2)) * .5 : 0; a.legs.forEach((l, k) => l.rotation.x = k % 2 ? sw : -sw); }
+}
 function updAnimals(dt, t) {
   faunaT -= dt; if (faunaT <= 0) { faunaT = 30; populate(); }
   for (let i = animals.length - 1; i >= 0; i--) {
     const a = animals[i], g = a.g; a.t += dt;
     if (a.fly) { if (state !== 'menu') { g.visible = Math.hypot(P.pos.x - g.position.x, P.pos.z - g.position.z) < 160; if (!g.visible) continue; } a.ph += a.spd * dt; g.position.set(a.cx + Math.cos(a.ph) * a.rad, a.alt + Math.sin(t + a.ph) * (a.kind === 'bat' ? .6 : 1.5), a.cz + Math.sin(a.ph) * a.rad); g.rotation.y = -a.ph + (a.spd > 0 ? 0 : Math.PI); g.rotation.z = a.spd > 0 ? -.3 : .3; const f = Math.sin(t * a.flap + a.ph) * .5; a.legs[0].rotation.z = f; a.legs[1].rotation.z = -f; continue; }
     if (a.dead) { a.dead -= dt; g.rotation.z = Math.min(1.5, g.rotation.z + dt * 4); if (a.dead <= 0) { scene.remove(g); animals.splice(i, 1); } continue; }
+    if (a.cave) { caveAI(a, dt); continue; }
     if (!a.tame && state !== 'menu' && state !== 'intro') { const vis = (g.position.x - camera.position.x) ** 2 + (g.position.z - camera.position.z) ** 2 < 130 * 130; g.visible = vis; if (!vis) continue; }
     if (a.tame && horseAI(a, dt)) continue;
     const dx = P.pos.x - g.position.x, dz = P.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
@@ -1487,7 +1598,7 @@ function exitCar(quiet) {
   for (const [ax, az, d] of [[Math.cos(r), -Math.sin(r), w + 1], [Math.cos(r), -Math.sin(r), -(w + 1)], [Math.sin(r), Math.cos(r), l + 1], [Math.sin(r), Math.cos(r), -(l + 1)]]) { const nx = gx + ax * d, nz = gz + az * d; if (!boxHit(nx, nz, .4)) { P.pos.x = nx; P.pos.z = nz; break; } }
   if (!quiet) toast(c.moto ? 'Te bajaste de la moto' : 'Te bajaste del auto');
 }
-const vehBlocked = (x, z, R) => Math.abs(x - CITY.x) > 100 || z - CITY.z < -100 || H(x, z) < SEA - 1.3 || boxHit(x, z, R) || colliders.some(k => k.on && Math.abs(x - k.x) < 4 && Math.abs(z - k.z) < 4 && Math.hypot(x - k.x, z - k.z) < k.r + R);
+const vehBlocked = (x, z, R) => bboxHit(x, z, R) || Math.abs(x - CITY.x) > 100 || z - CITY.z < -100 || H(x, z) < SEA - 1.3 || boxHit(x, z, R) || colliders.some(k => k.on && Math.abs(x - k.x) < 4 && Math.abs(z - k.z) < 4 && Math.hypot(x - k.x, z - k.z) < k.r + R);
 function driveCar(dt, fwd, str, boost) {
   const c = P.drive, max = (c.moto ? 24 : 20) * (boost ? 1.45 : 1), acc = (c.moto ? 14 : 11) * (boost ? 1.4 : 1);
   if (dlg) fwd = 0;
@@ -1535,6 +1646,129 @@ for (const c of cars.slice()) if (!c.burnt) addDriveInt(c);
   s = spot([[-3, 74], [3, 70], [8, 78], [-8, 78]]); if (s) { const c = car(CITY.x + s[0], CITY.z + s[1], 0, { c: 0xe0e0d8 }); addDriveInt(c); }
   s = spot([[60, -20], [57, -30], [63, -10], [57, 10]]); if (s) moto(CITY.x + s[0], CITY.z + s[1], 0, 0xd8a020);
 }
+
+// ---------- Armas robadas a los robots: botín en el suelo y cofres robot ----------
+const drops = [], gCell = new THREE.CylinderGeometry(.07, .07, .22, 8);
+function dropModel(id, g) {
+  if (id === 'laser') { tube(M(0x2b2f36, { noTex: true }), .05, .06, .7, 0, 0, 0, g, Math.PI / 2); ell(M(0x50565f, { noTex: true }), 0, .02, .15, .09, .08, .2, g); ell(B(0x6fe0ff), 0, .08, -.05, .05, .05, .12, g); tube(M(0x2b2f36), .025, .025, .2, 0, -.1, .2, g, .3); }
+  else if (id === 'hammer') { tube(M(0x2b2f36, { noTex: true }), .04, .04, .9, 0, 0, 0, g, Math.PI / 2); ell(M(0x4e5a48, { noTex: true }), 0, 0, -.45, .2, .17, .17, g); ell(B(0xff8a20), 0, 0, -.45, .21, .05, .05, g); }
+  else for (let k = 0; k < 3; k++) { mesh(gCell, B(0x6fe0ff), (k - 1) * .16, 0, 0, g); }
+}
+function dropItem(pos, id, n) {
+  const g = new THREE.Group(); g.position.set(pos.x + rand(-.5, .5), baseH(pos.x, pos.z) + .45, pos.z + rand(-.5, .5)); scene.add(g); dropModel(id, g);
+  const ring = mesh(new THREE.TorusGeometry(.45, .03, 4, 20), B(id === 'hammer' ? 0xff8a20 : 0x6fe0ff, { transparent: true, opacity: .7 }), 0, -.38, 0, g); ring.rotation.x = Math.PI / 2;
+  const d = { g, id, n, life: 120, base: g.position.y };
+  d.int = { pos: g.position, r: 3.2, on: () => !d.taken && !P.drive, label: () => `Tomar: ${ITEMS[id].n}${n > 1 ? ' ×' + n : ''}`, act: () => takeDrop(d) };
+  ints.push(d.int); drops.push(d); return d;
+}
+function takeDrop(d) {
+  d.taken = true; scene.remove(d.g); ints.splice(ints.indexOf(d.int), 1); drops.splice(drops.indexOf(d), 1);
+  const had = inv[d.id] > 0; give(d.id, d.n); sfx.pick(); stats.stolen = (stats.stolen || 0) + 1;
+  if (d.id === 'laser' && !had) { equip('laser'); toast('¡Le robaste el rifle láser a un robot! Clic para disparar. Usa celdas de energía.', true); if (!inv.cell) give('cell', 6); }
+  if (d.id === 'hammer' && !had) { equip('hammer'); toast('¡Le arrancaste el martillo a un Bruto! Lento pero devastador.', true); }
+}
+function robotDrop(a, p) {
+  const r = Math.random();
+  if (a.boss) { dropItem(p, inv.laser ? 'cell' : 'laser', inv.laser ? 10 : 1); return; }
+  if (a.type === 'scout') { if (!inv.laser && r < .35) dropItem(p, 'laser', 1); else if (r < .5) dropItem(p, 'cell', 3); }
+  else if (a.type === 'brute') { if (!inv.hammer && r < .6) dropItem(p, 'hammer', 1); else if (r < .7) dropItem(p, 'cell', 5); }
+  else if (a.type === 'drone') { if (r < .5) dropItem(p, 'cell', 2); }
+  else { if (!inv.laser && r < .08) dropItem(p, 'laser', 1); else if (r < .3) dropItem(p, 'cell', 3); }
+  if (!flags.dropTip && drops.length) { flags.dropTip = true; setTimeout(() => toast('¡El robot soltó algo! Acércate y tómalo con E', true), 500); }
+}
+function updDrops(dt, t) {
+  for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; d.life -= dt; d.g.rotation.y += dt * 1.6; d.g.position.y = d.base + Math.sin(t * 3 + i) * .08;
+    if (d.life <= 0) { scene.remove(d.g); ints.splice(ints.indexOf(d.int), 1); drops.splice(i, 1); } }
+  if (pBeamT > 0) { pBeamT -= dt; if (pBeamT <= 0) pBeam.visible = false; }
+}
+// Disparo del rifle láser
+const pBeam = mesh(gLaser, B(0x6fe0ff), 0, -99, 0, scene); pBeam.visible = false; pBeam.scale.x = pBeam.scale.y = .35; let pBeamT = 0;
+const tgPos = (kind, o) => kind === 'alien' ? _b.copy(o.g.position).setY(o.g.position.y + 1.3 * o.sc) : kind === 'animal' ? _b.copy(o.g.position).setY(o.g.position.y + o.h) : kind === 'tribal' ? _b.copy(o.g.position).setY(o.g.position.y + 1.1) : kind === 'struct' ? _b.copy(o.pts[0]) : kind === 'gen' ? _b.copy(o.pos).setY(o.pos.y + 3) : kind === 'tree' ? _b.set(o.x, o.g.position.y + 1.3, o.z) : o.pos ? _b.copy(o.pos) : null;
+function fireLaser(w) {
+  if (!inv.cell) { toast('Sin celdas de energía: las sueltan los robots y hay en los cofres robot', true); return; }
+  inv.cell--; hudDirty = true; const dir = lookDir(), from = _a.copy(camera.position).addScaledVector(dir, .8).add(_d.set(0, -.15, 0));
+  let tg = aimTarget(55); if (tg && (tg.kind === 'ore' || tg.kind === 'block' || tg.kind === 'tree')) tg = null;
+  const to = tg ? tgPos(tg.kind, tg.o) : _b.copy(camera.position).addScaledVector(dir, 55);
+  laserBetween(pBeam, from, to); pBeamT = .07; tone(1700, .14, 'sawtooth', .06, 400);
+  if (tg) { burst(to, 0x6fe0ff, 6, 2, .06); applyHit(tg.kind, tg.o, w.dmg * (eq.acc === 'fang' ? 1.25 : 1), w); }
+}
+// Cofres robot: guardan armas y celdas. Los vigilan los generadores y la ciudad.
+const caches = [];
+function makeCache(x, z, parent, city) {
+  const g = new THREE.Group(); g.position.set(x, city ? 1 : H(x, z), z); g.rotation.y = rand(0, 6); parent.add(g);
+  const mb = M(0x3a4250, { noTex: true }), dk = M(0x23272e, { noTex: true });
+  mesh(new THREE.BoxGeometry(1.3, .6, .8), mb, 0, .3, 0, g); const lid = new THREE.Group(); lid.position.set(0, .6, -.4); g.add(lid);
+  const lm = mesh(new THREE.CylinderGeometry(.4, .4, 1.3, 12, 1, false, 0, Math.PI), mb, 0, 0, .4, lid); lm.rotation.z = Math.PI / 2;
+  const glow = mesh(new THREE.BoxGeometry(1.32, .05, .05), B(0xff3b30), 0, .45, .41, g); mesh(new THREE.BoxGeometry(.2, .2, .05), dk, 0, .35, .42, g);
+  const c = { g, lid, glow, x, z, city, i: caches.length, open: false }; addCol(city ? x : x, z, .8); caches.push(c);
+  ints.push({ pos: new V3(x, g.position.y + .6, z), r: 3, on: () => !c.open && !flags['cache' + c.i] && (city ? cityG.visible : !cityG.visible && !P.cave) && !P.drive, label: () => 'Forzar el cofre robot', act: () => openCache(c) });
+  return c;
+}
+function openCache(c) {
+  c.open = true; flags['cache' + c.i] = true; c.lid.rotation.x = -1.6; c.glow.material = B(0x40ff80); noise(.3, .3, 1200); tone(300, .2, 'square', .06, 600);
+  const p = new V3(c.x, 0, c.z); if (!inv.laser) dropItem(p, 'laser', 1); dropItem(p, 'cell', 8); if (Math.random() < .5) dropItem(p, 'scrap', 3);
+  toast('Abriste el cofre robot');
+}
+for (const k of ['selva', 'desierto', 'pantano', 'montanas']) { const p = GENPOS[k], a = rand(0, 6.28); makeCache(p.x + Math.cos(a) * 4.5, p.z + Math.sin(a) * 4.5, scene, false); }
+for (const [P0, dx, dz] of [[JAM, 9, 7], [POLICE, -7, 9], [GAS, 8, -6]]) { let x = P0.x + dx, z = P0.z + dz; for (let k = 0; k < 12 && boxHit(x, z, 1.4); k++) { x += rand(-3, 3); z += rand(-3, 3); } makeCache(x, z, cityG, true); }
+function setCaches() { for (const c of caches) { c.open = !!flags['cache' + c.i]; c.lid.rotation.x = c.open ? -1.6 : 0; c.glow.material = B(c.open ? 0x40ff80 : 0xff3b30); } }
+
+// ---------- Construcción: muros, trampas, torres y torretas ----------
+const builds = [], bboxes = [];
+const BUILD = {
+  wall: { n: 'Muro de madera', max: 40, refund: { wood: 2 } }, spikes: { n: 'Trampa de pinchos', max: 12, refund: { wood: 1, stone: 1 } },
+  tower: { n: 'Torre de vigilancia', max: 3, refund: { wood: 6, rope: 1 } }, turret: { n: 'Torreta de chatarra', max: 4, refund: { scrap: 3, copper: 1 } },
+};
+function bboxHit(x, z, m = 0) { for (const b of bboxes) if (b.on && Math.abs(x - b.x) < b.hw + m && Math.abs(z - b.z) < b.hd + m) return b; return null; }
+function makeBuild(type, x, z, rot, uses) {
+  const g = new THREE.Group(), y = baseH(x, z); g.position.set(x, y, z); g.rotation.y = rot; scene.add(g);
+  const b = { type, x, z, rot, g, cols: [], uses: uses == null ? 3 : uses, cd: 0 }, wood = M(0x7a5434, { map: GFX.bark }), dk = M(0x2b2f36, { noTex: true });
+  if (type === 'wall') {
+    for (let i = 0; i < 8; i++) { const lx = -1.4 + i * .4, h = 2.1 + (i % 3) * .15; tube(wood, .17, .19, h, lx, h / 2, 0, g); cone(wood, .17, .35, lx, h + .17, 0, g); }
+    for (const yy of [.6, 1.5]) tube(M(0x5a3e26, { map: GFX.bark }), .07, .07, 3.3, 0, yy, .2, g, 0, Math.PI / 2);
+    const along = Math.abs(Math.cos(rot)) > .5; b.box = { x, z, hw: along ? 1.6 : .3, hd: along ? .3 : 1.6, on: true }; bboxes.push(b.box);
+  } else if (type === 'spikes') {
+    mesh(new THREE.BoxGeometry(1.8, .1, 1.8), wood, 0, .05, 0, g);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = cone(M(0x8a8a86, { noTex: true }), .07, .45, -.6 + i * .4, .3, -.6 + j * .4, g); c.rotation.set(rand(-.2, .2), 0, rand(-.2, .2)); }
+  } else if (type === 'tower') {
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { tube(wood, .12, .14, 3.4, lx, 1.7, lz, g); b.cols.push(addCol(x + Math.cos(rot) * lx + Math.sin(rot) * lz, z - Math.sin(rot) * lx + Math.cos(rot) * lz, .18)); }
+    mesh(new THREE.BoxGeometry(2.5, .16, 2.5), wood, 0, 3.1, 0, g);
+    for (const [lx, lz, w, d] of [[0, -1.2, 2.5, .08], [0, 1.2, 2.5, .08], [-1.2, 0, .08, 2.5]]) mesh(new THREE.BoxGeometry(w, .08, d), wood, lx, 3.9, lz, g);
+    for (let k = 0; k < 7; k++) tube(wood, .04, .04, .7, 1.25, .35 + k * .45, 0, g, Math.PI / 2);
+    cone(M(0x8a6a3a), 2, 1, 0, 4.9, 0, g).rotation.y = Math.PI / 4; for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tube(wood, .05, .05, 1.2, lx, 3.8, lz, g);
+    b.step = addStep(x, z, 1.15, y + 3.18);
+  } else if (type === 'turret') {
+    tube(dk, .45, .55, .5, 0, .25, 0, g); tube(M(0x50565f, { noTex: true }), .12, .16, .7, 0, .85, 0, g);
+    const head = new THREE.Group(); head.position.y = 1.35; g.add(head); ell(M(0x6c737d, { noTex: true }), 0, 0, 0, .32, .26, .32, head); ell(B(0x8fe8ff), 0, .1, .2, .08, .08, .08, head);
+    tube(dk, .05, .06, .7, 0, 0, .45, head, Math.PI / 2); b.head = head; b.cols.push(addCol(x, z, .55));
+  }
+  b.int = { pos: new V3(x, y + .8, z), r: type === 'tower' ? 3.4 : 2.6, on: () => !P.drive && !b.dead, label: () => `Desarmar: ${BUILD[type].n}`, act: () => removeBuild(b, true) };
+  ints.push(b.int); builds.push(b); return b;
+}
+function removeBuild(b, refund) {
+  b.dead = true; scene.remove(b.g); ints.splice(ints.indexOf(b.int), 1); builds.splice(builds.indexOf(b), 1);
+  if (b.box) { b.box.on = false; bboxes.splice(bboxes.indexOf(b.box), 1); } b.cols.forEach(c => c.on = false); if (b.step) b.step.on = () => false;
+  if (refund) { for (const k in BUILD[b.type].refund) give(k, BUILD[b.type].refund[k]); toast(`Desarmaste: ${BUILD[b.type].n}`); noise(.2, .2, 1500); }
+}
+function placeBuild(type) {
+  if (P.cave || P.drive) { toast('Aquí no se puede construir'); return false; }
+  if (builds.filter(b => b.type === type).length >= BUILD[type].max) { toast(`Ya tienes el máximo de ${BUILD[type].n.toLowerCase()} (${BUILD[type].max})`); return false; }
+  const rot = Math.round(P.yaw / (Math.PI / 2)) * (Math.PI / 2), [x, z] = frontSpot(type === 'tower' ? 3.6 : 2.6);
+  if ((!cityG.visible && H(x, z) < SEA + .2) || boxHit(x, z, type === 'wall' ? .2 : 1) || bboxHit(x, z, .3) || colliders.some(c => c.on && Math.hypot(c.x - x, c.z - z) < c.r + (type === 'wall' ? .4 : 1))) { toast('No hay espacio libre aquí: mira hacia un lugar despejado'); return false; }
+  makeBuild(type, x, z, rot); stats.built = (stats.built || 0) + 1;
+  if (!flags['bt_' + type]) { flags['bt_' + type] = true; toast({ wall: 'Muro listo: los robots no pueden atravesarlo. Gira para construir en otra dirección.', spikes: 'Trampa lista: daña a los robots que la pisan (3 usos).', tower: 'Torre lista: camina debajo para subir. Desde arriba los robots de tierra no te alcanzan.', turret: 'Torreta lista: dispara sola a los robots cercanos.' }[type], true); }
+}
+const turBeam = mesh(gLaser, B(0x8fe8ff), 0, -99, 0, scene); turBeam.visible = false; turBeam.scale.x = turBeam.scale.y = .3; let turBeamT = 0;
+function updBuilds(dt) {
+  if (turBeamT > 0) { turBeamT -= dt; if (turBeamT <= 0) turBeam.visible = false; }
+  for (let i = builds.length - 1; i >= 0; i--) { const b = builds[i]; b.cd -= dt;
+    if (b.type === 'spikes' && b.cd <= 0) for (const a of aliens) { if (a.dead || a.type === 'drone' || a.boss) continue; if (Math.abs(a.g.position.x - b.x) < 1 && Math.abs(a.g.position.z - b.z) < 1) { hitAlien(a, 35, _a.set(b.x, 0, b.z)); b.cd = 1; b.uses--; burst(_tmp.set(b.x, b.g.position.y + .5, b.z), 0xffd35a, 8, 3, .08); if (b.uses <= 0) { removeBuild(b, false); toast('Una trampa de pinchos se rompió'); } break; } }
+    else if (b.type === 'turret') { let best = null, bd = 20 * 20; for (const a of aliens) { if (a.dead || a.flee) continue; const d2 = (a.g.position.x - b.x) ** 2 + (a.g.position.z - b.z) ** 2; if (d2 < bd) { bd = d2; best = a; } }
+      if (best) { const ang = Math.atan2(best.g.position.x - b.x, best.g.position.z - b.z) - b.rot; b.head.rotation.y = ang; if (b.cd <= 0) { b.cd = 1.1; const from = b.head.getWorldPosition(_a), to = _b.copy(best.g.position).setY(best.g.position.y + 1.2 * best.sc); laserBetween(turBeam, from, to); turBeamT = .08; hitAlien(best, best.boss ? 6 : 14, from); if (b.g.position.distanceTo(P.pos) < 40) tone(1500, .08, 'sawtooth', .03, 700); } } }
+  }
+}
+function clearBuilds() { while (builds.length) removeBuild(builds[0], false); for (const d of drops.slice()) { d.life = 0; } }
+function loadBuilds(list) { (list || []).forEach(q => makeBuild(q[0], q[1], q[2], q[3], q[4])); setCaches(); }
 
 // ---------- Entrada ----------
 const keys = {}; let mouseDown = false, locked = false, everLocked = false, noLock = false, uiOpen = null, state = 'menu';
@@ -1585,7 +1819,7 @@ addEventListener('keydown', e => {
     case 'KeyM': openUI('map'); break;
     case 'KeyF': eatBest(); break;
     case 'KeyL': if (eq.acc === 'lamp') { lampOn = !lampOn; tone(1200, .05, 'square', .04); } else toast(inv.lamp ? 'Equipa la linterna en el inventario (I)' : 'No tienes linterna'); break;
-    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': equip(HOT()[+e.code.slice(5) - 1]); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9': equip(HOT()[+e.code.slice(5) - 1]); break;
     case 'KeyG': useEMP(); break;
     case 'KeyH': if (P.drive) exitCar(); else horseKey(); break;
   }
@@ -1707,6 +1941,11 @@ const RECIPES = [
   { id: 'plot', c: 'Granja y caballos', n: 'Huerto', d: 'Un cantero para sembrar maíz o zanahorias (las semillas salen de los arbustos de bayas). Hasta 8.', need: { wood: 4, stone: 2 }, unlock: () => true, done: () => plots.filter(p => !p.dead).length >= 8, make: placePlot },
   { id: 'tree', c: 'Granja y caballos', n: 'Plantar árbol', d: 'Planta un brote frente a ti. Crece en unos minutos y luego se puede talar.', need: { sapling: 1 }, unlock: () => true, make: placeSapling },
   { id: 'saddle', c: 'Granja y caballos', n: 'Montura', d: 'Para montar un caballo domado (dale de comer a uno salvaje). Tecla H: montar, bajar o silbar.', need: { hide: 2, rope: 2, wood: 1 }, unlock: () => true, done: () => inv.saddle > 0, make: () => give('saddle', 1) },
+  { id: 'b_wall', c: 'Construcción', n: 'Muro de madera', d: 'Un tramo de empalizada de 3 m frente a ti. Los robots no lo atraviesan. Gira para orientarlo.', need: { wood: 4 }, unlock: () => true, make: () => placeBuild('wall') },
+  { id: 'b_spikes', c: 'Construcción', n: 'Trampa de pinchos', d: 'Daña a los robots que la pisan. Aguanta 3 golpes.', need: { wood: 3, stone: 2 }, unlock: () => true, make: () => placeBuild('spikes') },
+  { id: 'b_tower', c: 'Construcción', n: 'Torre de vigilancia', d: 'Camina debajo para subir. Desde arriba ves lejos y los robots de tierra no te alcanzan.', need: { wood: 12, rope: 3 }, unlock: () => true, make: () => placeBuild('tower') },
+  { id: 'b_turret', c: 'Construcción', n: 'Torreta de chatarra', d: 'Dispara sola a los robots a 20 m. Se arma con chatarra de robots.', need: { scrap: 6, copper: 2, crystal: 1 }, unlock: () => true, make: () => placeBuild('turret') },
+  { id: 'cells', c: 'Armas y herramientas', n: '6 celdas de energía', d: 'Munición para el rifle láser robado.', need: { scrap: 2, copper: 1 }, unlock: () => inv.laser > 0, make: () => give('cell', 6) },
   { id: 'salve', c: 'Comida y medicina', n: 'Ungüento de hongos', d: '+30 salud al usarlo.', need: { mush: 3 }, unlock: () => true, make: () => give('salve', 1) }
 ];
 const canPay = need => Object.keys(need).every(k => (inv[k] || 0) >= need[k]);
@@ -1799,6 +2038,7 @@ function aimTarget(reach) {
 function attack() {
   if (swingT > 0 || dlg || uiOpen || P.drive) return; const w = WEAP[eq.weapon || 'hand']; swingT = swingMax = w.cd;
   if (w.bow) { shoot(); return; }
+  if (w.laser) { fireLaser(w); return; }
   sfx.swing();
   const tg = aimTarget(w.reach); if (!tg) return;
   applyHit(tg.kind, tg.o, w.dmg * (eq.acc === 'fang' ? 1.25 : 1), w);
@@ -1810,7 +2050,7 @@ function applyHit(kind, o, dmg, w = WEAP.bow) {
   else if (tg.kind === 'tribal') hitTribal(tg.o, dmg);
   else if (tg.kind === 'struct') hitStruct(tg.o, dmg, w);
   else if (tg.kind === 'ore') {
-    const o = tg.o, O = ORE[o.kind]; if (!w.mine) { toast('Necesitas un pico para picar minerales (C)'); return; } if (w.mine < O.lvl) { toast('El cristal solo se rompe con un pico de hierro'); return; }
+    const o = tg.o, O = ORE[o.kind]; if (!w.mine) { toast('Necesitas un pico para picar minerales (C)'); return; } if (w.mine < O.lvl) { toast('El cristal solo se rompe con un pico de hierro'); return; } if (Math.random() < .12 && P.cave) caveMob(P.cave, true);
     o.hp--; tone(900, .06, 'square', .05, 500); noise(.1, .2, 2500); burst(_tmp.copy(o.pos), O.c === 0x1c1c1e ? 0x555555 : O.c, 7, 2.5, .08); shake = .08;
     if (o.hp <= 0) { o.chunks.visible = false; o.hp = 3; o.regrow = 180; give(o.kind, o.kind === 'crystal' || o.kind === 'gold' ? 1 : (rand(1, 2.99) | 0)); stats.ores++; }
   }
@@ -2291,6 +2531,9 @@ const ICON = {
   carrot: '<path d="M10 10 L20 10 L15 28z" fill="#e8742a"/><path d="M12 10 L10 3 M15 10 L15 2 M18 10 L21 3" stroke="#3b8a35" stroke-width="2.5"/>',
   roastcorn: '<ellipse cx="15" cy="15" rx="5" ry="10" fill="#c88a20"/><circle cx="13" cy="11" r="1.4" fill="#6a3a10"/><circle cx="17" cy="17" r="1.4" fill="#6a3a10"/>',
   soup: '<path d="M5 13 h20 a10 10 0 0 1 -20 0z" fill="#8a5a3a"/><ellipse cx="15" cy="13" rx="10" ry="3" fill="#e8742a"/><circle cx="12" cy="13" r="1.3" fill="#f2c230"/>',
+  laser: '<rect x="4" y="13" width="20" height="5" rx="2" fill="#50565f"/><rect x="8" y="11" width="10" height="2" fill="#6fe0ff"/><rect x="9" y="17" width="3" height="6" fill="#2b2f36"/><rect x="24" y="14" width="3" height="3" fill="#6fe0ff"/>',
+  hammer: '<rect x="13" y="10" width="3" height="17" fill="#2b2f36"/><ellipse cx="14.5" cy="9" rx="9" ry="5" fill="#4e5a48"/><rect x="6" y="8" width="17" height="2" fill="#ff8a20"/>',
+  cell: '<rect x="7" y="8" width="5" height="14" rx="2" fill="#6fe0ff"/><rect x="13" y="8" width="5" height="14" rx="2" fill="#4fc0e0"/><rect x="19" y="8" width="5" height="14" rx="2" fill="#6fe0ff"/>',
   saddle: '<path d="M6 14 Q15 6 24 14 L22 20 Q15 16 8 20z" fill="#7a3e1e"/><rect x="13" y="19" width="2.5" height="8" fill="#4a2414"/>',
   medkit: '<rect x="5" y="9" width="20" height="15" rx="2" fill="#f2f2ee"/><rect x="13" y="11" width="4" height="11" fill="#2ad06a"/><rect x="9.5" y="14.5" width="11" height="4" fill="#2ad06a"/><rect x="11" y="6" width="8" height="4" rx="1" fill="#b9c2c7"/>',
   fuel: '<rect x="7" y="8" width="16" height="19" rx="2" fill="#c0392b"/><rect x="17" y="4" width="4" height="5" fill="#333"/><rect x="10" y="12" width="10" height="2" fill="#e8a09a"/>',
@@ -2343,7 +2586,7 @@ const ICON = {
 const ico = id => `<svg viewBox="0 0 30 30" aria-hidden="true">${ICON[id] || ''}</svg>`;
 function renderHud() {
   hudDirty = false;
-  const res = [['wood', '#9a6a3c', 'madera'], ['stone', '#9aa0a3', 'piedra'], ['fiber', '#c8bf5a', 'fibra'], ['berries', '#d8324a', 'bayas']].concat(inv.bow ? [['arrow', '#e8e0c8', 'flechas']] : [], inv.emp ? [['emp', '#6fe0ff', 'EMP (G)']] : []);
+  const res = [['wood', '#9a6a3c', 'madera'], ['stone', '#9aa0a3', 'piedra'], ['fiber', '#c8bf5a', 'fibra'], ['berries', '#d8324a', 'bayas']].concat(inv.bow ? [['arrow', '#e8e0c8', 'flechas']] : [], inv.laser ? [['cell', '#6fe0ff', 'celdas']] : [], inv.emp ? [['emp', '#6fe0ff', 'EMP (G)']] : []);
   $('res').innerHTML = res.map(([k, c, n]) => `<div><i style="background:${c}"></i>${inv[k]} ${n}</div>`).join('');
   if (eq.weapon && !inv[eq.weapon]) eq.weapon = null;
   $('slots').innerHTML = HOT().map((k, i) => (k === 'hand' || inv[k] > 0) ? `<div class="slot panel has${(eq.weapon || 'hand') === k ? ' sel' : ''}" data-i="${i}"><span class="n">${i + 1}</span>${ico(k)}${WEAP[k].n}</div>` : '').join('');
@@ -2906,9 +3149,11 @@ function snapshot() {
     structs: structs.map(s => [s.dead, Math.round(s.hp)]), loots: loots.map(l => l.taken), cars: cars.map(c => c.taken), cat: cat.visible,
     storm: [storm.on, r2(storm.t), r2(storm.next)],
     farm: { plots: plots.filter(p => !p.dead).map(p => [r2(p.x), r2(p.z), r2(p.rot), p.crop, r2(p.grow)]), saps: saplings.map(s => [r2(s.x), r2(s.z), r2(s.grow), s.type]), planted: planted.slice(),
-      horse: horse && !horse.dead ? [r2(horse.g.position.x), r2(horse.g.position.z), horse.name, horse.ci] : null } };
+      horse: horse && !horse.dead ? [r2(horse.g.position.x), r2(horse.g.position.z), horse.name, horse.ci] : null },
+    builds: builds.map(b => [b.type, r2(b.x), r2(b.z), r2(b.rot), b.uses]) };
 }
 function clearFarm() {
+  clearBuilds();
   dismount(true); for (const p of plots) { p.dead = true; scene.remove(p.g); } plots.length = 0;
   for (const s of saplings) scene.remove(s.g); saplings.length = 0; growing.length = 0;
   for (let i = trees.length - 1; i >= 0; i--) if (trees[i].planted) { const t = trees[i]; scene.remove(t.g); t.col.on = false; trees.splice(i, 1); } planted.length = 0;
@@ -2976,7 +3221,7 @@ function loadGame(d) {
   (d.blocks || []).forEach((on, i) => { const b = blocks[i]; if (b) { b.on = on; b.g.visible = on; b.cols.forEach(c => c.on = on); } });
   crate.visible = !flags.kit; crateCol.on = crate.visible;
   for (const k in partObjs) partObjs[k].visible = !flags['part_' + k];
-  loadFarm(d.farm);
+  loadFarm(d.farm); loadBuilds(d.builds);
   if (d.fire) placeFireAt(d.fire[0], d.fire[1]); if (d.shelter) placeShelterAt(d.shelter[0], d.shelter[1], d.shelter[2]);
   if (flags.beacon) { beacon.visible = true; addCol(BEACON.x, BEACON.z, 1.3); beaconLight.position.set(BEACON.x, BEACON.y + 6, BEACON.z); }
   ring.visible = at('beacon') && !flags.beacon;
@@ -3052,6 +3297,7 @@ function updPlayer(dt) {
   }
   if (sprint) P.sta = Math.max(0, P.sta - dt * (P.ride ? 6 : 22)); else P.sta = Math.min(100, P.sta + dt * (moving ? 10 : 18) * (P.zone === 2 && eq.acc !== 'canteen' ? .5 : 1));
   if (!P.drive) for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
+  if (!P.drive && !P.cave) for (const b of bboxes) { const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
   if (cityG.visible && !P.drive) for (const b of boxes) { if (!b.on) continue; const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
   // robots y animales grandes también son sólidos
   if (!P.drive) for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
@@ -3110,13 +3356,15 @@ function updAliens(dt) {
     if (city && !a.flee && !a.boss) { const fx = g.position.x - METRO.x, fz = g.position.z - METRO.z, fd = Math.hypot(fx, fz); if (fd < 14) { mx = fx / fd; mz = fz / fd; } }
     for (const o of aliens) if (o !== a && !o.dead) { const ox = g.position.x - o.g.position.x, oz = g.position.z - o.g.position.z, od = Math.hypot(ox, oz); if (od < 1.2 && od > 0) { mx += ox / od * .6; mz += oz / od * .6; } }
     const sp = a.sp * (a.flee ? 1.4 : 1) * (at('rescue') ? 1.15 : 1), nx = g.position.x + mx * sp * dt, nz = g.position.z + mz * sp * dt;
-    let bx = nx, bz = nz; if (city && boxHit(bx, bz, .5)) { if (!boxHit(bx, g.position.z, .5)) bz = g.position.z; else if (!boxHit(g.position.x, bz, .5)) bx = g.position.x; else { bx = g.position.x; bz = g.position.z; } }
+    let bx = nx, bz = nz; if (a.type !== 'drone' && bboxHit(bx, bz, .5)) { if (!bboxHit(bx, g.position.z, .5)) bz = g.position.z; else if (!bboxHit(g.position.x, bz, .5)) bx = g.position.x; else { bx = g.position.x; bz = g.position.z; } }
+    if (city && boxHit(bx, bz, .5)) { if (!boxHit(bx, g.position.z, .5)) bz = g.position.z; else if (!boxHit(g.position.x, bz, .5)) bx = g.position.x; else { bx = g.position.x; bz = g.position.z; } }
     const cvA = caveAt(bx, bz); if (cvA ? caveInside(cvA, bx, bz, .5) : H(bx, bz) > SEA - .8) { g.position.x = bx; g.position.z = bz; }
     g.position.y = cvA ? cvA.c.y : Math.max(H(g.position.x, g.position.z), SEA - .8);
     g.rotation.y = Math.atan2(mx || dx, mz || dz);
-    const sw = (mx || mz) ? Math.sin(a.t * 11) * .6 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -1 - sw * .5; a.arms[1].rotation.x = -1 + sw * .5;
+    if (a.rot) { a.body.position.y = 1.5 + Math.sin(a.t * 3) * .15; a.body.rotation.z = Math.sin(a.t * 1.7) * .08; for (const r of a.rot) r.rotation.y += dt * 40; }
+    const sw = (mx || mz) ? Math.sin(a.t * (a.type === 'scout' ? 15 : a.type === 'brute' ? 7 : 11)) * .6 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -1 - sw * .5; a.arms[1].rotation.x = -1 + sw * .5;
     a.cd -= dt; a.growl -= dt; if (a.growl < 0 && d < 25) { a.growl = rand(4, 9); sfx.growl(); }
-    if (!a.flee && state === 'play' && d < (a.boss ? 3.4 : 1.9) && a.cd <= 0 && Math.abs(P.pos.y - g.position.y) < 2 * a.sc && !dlg) { a.cd = a.boss ? 1.6 : 1.1; hurt(a.boss ? 20 : 9); a.arms[0].rotation.x = -2; }
+    if (!a.flee && state === 'play' && d < (a.boss ? 3.4 : 1.9 * Math.max(1, a.sc)) && a.cd <= 0 && (Math.abs(P.pos.y - g.position.y) < 2 * a.sc || a.type === 'drone') && !dlg) { a.cd = a.boss ? 1.6 : a.type === 'brute' ? 1.6 : a.type === 'scout' ? .8 : 1.1; hurt(a.boss ? 20 : a.dmg); if (a.type === 'drone') { burst(_tmp.copy(P.pos).setY(P.pos.y + 1.4), 0x80d0ff, 8, 3, .06); tone(1400, .12, 'sawtooth', .05, 300); } a.arms[0].rotation.x = -2; }
     a.flash = Math.max(0, a.flash - dt); a.mat.emissive.setRGB(a.flash > 0 ? .8 : 0, 0, 0);
   }
 }
@@ -3131,7 +3379,7 @@ function updWorld(dt, t) {
   for (const o of ores) if (!o.chunks.visible && (o.regrow -= dt) <= 0) o.chunks.visible = true;
   villageFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 12 + i * 2) * .25, 1));
   if (empT >= 0) { empT += dt; const sc = 1 + empT * 30; empRing.scale.set(sc, sc, sc); empRing.material.opacity = Math.max(0, .8 - empT * 1.6); if (empT > .5) { empT = -1; empRing.position.y = -99; } }
-  updArrows(dt); updStructs(dt); updCity(dt, t);
+  updArrows(dt); updDrops(dt, t); updBuilds(dt); updStructs(dt); updCity(dt, t);
   cullT -= dt; if (cullT < 0) { cullT = .3; const cx = camera.position.x, cz = camera.position.z, R2 = (state === 'menu' || state === 'intro' ? 400 : 190) ** 2; for (const o of cull) o.visible = (o.position.x - cx) ** 2 + (o.position.z - cz) ** 2 < R2; }
   smokeT -= dt; if (smokeT < 0 && state !== 'menu') { smokeT = .18; puff(_a.set(C.x + rand(-1, 1), H(C.x, C.z) + 2, C.z + rand(-1, 1)), 0x4a4a4a, rand(.25, .5), new V3(rand(-.3, .3) + .4, rand(1.5, 2.5), rand(-.3, .3)), 4, 1.8, 0, .3); }
   if (!fire.visible) fireLight.intensity = 0;
@@ -3203,5 +3451,5 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-opt]
 $('saveBtn').addEventListener('click', () => saveGame(true));
 $('saveMenu').addEventListener('click', () => { const b = $('saveMenu'); if (saveGame(true, true)) { b.textContent = 'Guardado ✓ Volviendo al menú…'; setTimeout(() => location.reload(), 700); } else b.textContent = 'No se pudo guardar ahora'; });
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { enterCar, exitCar, get drive() { return P.drive; }, makeAnimal, makeNPC, P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, plots, saplings, get horse() { return horse; }, horseKey, tameHorse, craft, growTree, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
+if (location.hash === '#debug') window.dbg = { hitAlien, builds, drops, caches, placeBuild, get eq() { return eq; }, attack, ores, spawnAlien, caveMob, enterCar, exitCar, get drive() { return P.drive; }, makeAnimal, makeNPC, P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, plots, saplings, get horse() { return horse; }, horseKey, tameHorse, craft, growTree, scene, renderer, setQuality, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
 }
