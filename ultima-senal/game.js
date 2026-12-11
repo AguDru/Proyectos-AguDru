@@ -1160,7 +1160,7 @@ document.addEventListener('pointerlockchange', () => {
   else if ((state === 'play' || state === 'ending') && !uiOpen && !noLock && !paused()) pauseGame();
 });
 const paused = () => $('pause').classList.contains('on');
-function pauseGame() { const sb = $('saveBtn'); if (sb) sb.textContent = 'Guardar partida'; mouseDown = false; for (const k in keys) keys[k] = false; $('pause').classList.add('on'); $('restart').textContent = 'Volver al menú'; restartArm = false; if (document.exitPointerLock && locked) document.exitPointerLock(); }
+function pauseGame() { const sb = $('saveBtn'); if (sb) sb.textContent = 'Guardar partida'; const sm = $('saveMenu'); if (sm) sm.textContent = 'Guardar y salir al menú'; mouseDown = false; for (const k in keys) keys[k] = false; $('pause').classList.add('on'); $('restart').textContent = 'Salir sin guardar'; restartArm = false; if (document.exitPointerLock && locked) document.exitPointerLock(); }
 function resumeGame() { $('pause').classList.remove('on'); lock(); }
 let restartArm = false;
 $('resume').addEventListener('click', resumeGame);
@@ -2428,10 +2428,10 @@ function snapshot() {
     structs: structs.map(s => [s.dead, Math.round(s.hp)]), loots: loots.map(l => l.taken), cars: cars.map(c => c.taken), cat: cat.visible,
     storm: [storm.on, r2(storm.t), r2(storm.next)] };
 }
-function saveGame(manual) {
+function saveGame(manual, force) {
   const fail = m => { if (manual) { toast(m, true); const b = $('saveBtn'); if (b) b.textContent = m; } else pendingSave = true; return false; };
   if (state !== 'play' || dlg || cineQ || chapT > 0) return fail('Ahora no se puede guardar');
-  if (aliens.some(a => !a.dead && !a.flee && a.g.position.distanceTo(P.pos) < 22)) return fail('No puedes guardar con robots cerca');
+  if (!force && aliens.some(a => !a.dead && !a.flee && a.g.position.distanceTo(P.pos) < 22)) return fail('No puedes guardar con robots cerca');
   const d = snapshot(), js = JSON.stringify(d); saveData = d; let ok = false;
   try { localStorage.setItem(SKEY, js); ok = true; } catch (e) {}
   if (cloudDoc) { ok = true; cloudDoc.set({ json: js, when: d.when }).then(() => {}, () => {}); }
@@ -2702,6 +2702,7 @@ $('chaps').addEventListener('click', () => { const l = $('chaplist'); l.style.di
 $('chaplist').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; const n = +b.dataset.ch; audioStart(); lock(); if (n === 1) startIntro(); else startChapter(n); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; OPT[b.dataset.opt] = !OPT[b.dataset.opt]; if (!OPT.voice) voice.stop(); saveOpt(); });
 $('saveBtn').addEventListener('click', () => saveGame(true));
+$('saveMenu').addEventListener('click', () => { const b = $('saveMenu'); if (saveGame(true, true)) { b.textContent = 'Guardado ✓ Volviendo al menú…'; setTimeout(() => location.reload(), 700); } else b.textContent = 'No se pudo guardar ahora'; });
 requestAnimationFrame(frame);
 if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
 }
