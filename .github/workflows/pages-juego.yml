@@ -1,0 +1,44 @@
+name: Publicar Última Señal
+
+# Publica el sitio completo: Sonrisa Imperial en la raíz (tomada de su rama)
+# y el juego Última Señal en /ultima-senal/ (tomado de esta rama).
+on:
+  push:
+    branches: [claude/relaxed-sagan-34qy7w]
+    paths: ["ultima-senal/**", ".github/workflows/pages-juego.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: juego
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/sharp-archimedes-9km5lc
+          path: base
+      - name: Armar el sitio
+        run: |
+          mkdir -p site/ultima-senal
+          cp -r base/sonrisa-imperial/. site/
+          cp juego/ultima-senal/index.html juego/ultima-senal/game.js site/ultima-senal/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
