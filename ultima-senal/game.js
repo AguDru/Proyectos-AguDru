@@ -1039,13 +1039,16 @@ for (const [dx, dz, rot] of [[-60, -100, 0], [0, -100, 0], [60, -100, 0], [-100,
 }
 // Autos abandonados, colectivo quemado, faroles y cráteres
 const cars = [];
+const gCarS = new THREE.BoxGeometry(1.74, .44, 3.0), gCarB = new THREE.SphereGeometry(1, 12, 8), gCarW = new THREE.CylinderGeometry(.36, .36, .26, 12), gCarH = new THREE.CylinderGeometry(.17, .17, .04, 10);
 function car(x, z, rot, o = {}) {
   const g = new THREE.Group(); g.position.set(x, 1, z); g.rotation.y = rot; cityG.add(g);
-  const mb = o.burnt ? mSoot : M(o.c || [0x8a2a24, 0x2a4a7a, 0xc8c2b8, 0x3a5a3a, 0xd8b03a][sr(0, 5) | 0]);
-  mesh(new THREE.BoxGeometry(1.8, .7, 4.1), mb, 0, .65, 0, g); mesh(new THREE.BoxGeometry(1.6, .62, 2.1), mb, 0, 1.3, -.25, g);
-  mesh(new THREE.BoxGeometry(1.64, .44, 1.9), o.burnt ? mSoot : M(0x1e2834), 0, 1.33, -.25, g);
-  for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) mesh(new THREE.CylinderGeometry(.36, .36, .25, 8), M(0x1a1a1a), wx, .36, wz, g).rotation.z = Math.PI / 2;
-  const hood = new THREE.Group(); hood.position.set(0, 1, .95); g.add(hood); mesh(new THREE.BoxGeometry(1.7, .06, 1.1), mb, 0, 0, .55, hood);
+  const mb = o.burnt ? mSoot : M(o.c || [0x8a2a24, 0x2a4a7a, 0xc8c2b8, 0x3a5a3a, 0xd8b03a][sr(0, 5) | 0], { noTex: true });
+  const E = (m, x, y, z, sx, sy, sz, p = g) => { const e = mesh(gCarB, m, x, y, z, p); e.scale.set(sx, sy, sz); return e; }, glass = o.burnt ? mSoot : M(0x1e2834, { noTex: true }), dk = M(0x161616, { noTex: true });
+  E(mb, 0, .66, 0, .9, .3, 2.08); mesh(gCarS, mb, 0, .64, 0, g); E(mb, 0, .5, 0, .9, .2, 1.98);   // carrocería: laterales rectos y puntas redondeadas
+  E(glass, 0, .98, -.3, .78, .38, 1.25); E(mb, 0, 1.2, -.36, .72, .16, 1.0);              // cabina con vidrios y techo
+  E(dk, 0, .5, 2.0, .8, .13, .14); E(dk, 0, .5, -2.0, .8, .13, .14);                          // paragolpes
+  for (const [wx, wz] of [[-.82, 1.3], [.82, 1.3], [-.82, -1.3], [.82, -1.3]]) { mesh(gCarW, dk, wx, .36, wz, g).rotation.z = Math.PI / 2; mesh(gCarH, M(0x9a9ea2, { noTex: true }), wx * 1.17, .36, wz, g).rotation.z = Math.PI / 2; }
+  const hood = new THREE.Group(); hood.position.set(0, .98, .95); g.add(hood); E(mb, 0, 0, .5, .78, .05, .62, hood);
   const mark = mesh(new THREE.OctahedronGeometry(.25, 0), B(0xffd060), 0, 2.4, 1.4, g); mark.visible = false;
   const along = Math.abs(Math.sin(rot)) > .7, box = addBox(x, z, along ? 2.05 : .95, along ? .95 : 2.05);
   const c = { g, hood, mark, box, burnt: !!o.burnt, bat: !!o.bat, taken: false, pos: new V3(x + Math.sin(rot) * 2.7, 1.5, z + Math.cos(rot) * 2.7) }; cars.push(c);
@@ -1467,7 +1470,7 @@ function carEngSet(v, moto) { if (!carEng.o) return; const t = ac.currentTime, r
 const vehBox = (c) => { const r = c.g.rotation.y, ca = Math.abs(Math.cos(r)), sa = Math.abs(Math.sin(r)), w = c.moto ? .4 : .95, l = c.moto ? 1.05 : 2.05; Object.assign(c.box, { x: c.g.position.x, z: c.g.position.z, hw: ca * w + sa * l, hd: sa * w + ca * l }); };
 function addDriveInt(c) {
   c.home = [c.g.position.x, c.g.position.z, c.g.rotation.y];
-  if (!c.moto) { const lm = M(0xfff4c8, { emissive: 0xb09040, noTex: true }); for (const s of [-1, 1]) ell(lm, s * .62, .78, 2.03, .16, .09, .04, c.g); for (const s of [-1, 1]) ell(M(0x8a1010, { emissive: 0x400000, noTex: true }), s * .66, .8, -2.04, .14, .07, .03, c.g); }
+  if (!c.moto) { const lm = M(0xfff4c8, { emissive: 0xb09040, noTex: true }); for (const s of [-1, 1]) ell(lm, s * .55, .72, 1.9, .15, .08, .06, c.g); for (const s of [-1, 1]) ell(M(0x8a1010, { emissive: 0x400000, noTex: true }), s * .6, .74, -1.9, .14, .07, .05, c.g); }
   ints.push({ pos: c.g.position, r: c.moto ? 3.2 : 3.6, on: () => cityG.visible && !P.drive && !(c.bat && (c.taken || at('c3bat'))), label: () => c.moto ? 'Subir a la moto' : 'Manejar el auto', act: () => enterCar(c) });
 }
 function enterCar(c) {
