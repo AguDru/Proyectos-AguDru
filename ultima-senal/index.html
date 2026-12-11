@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Última Señal</title>
-<meta name="claude:search" content="Juego 3D de supervivencia en primera persona en una isla invadida por robots. Empieza con una cinemática del choque de la nave; luego talas árboles, cazas animales, juntas piedras y bayas, fabricas una fogata y una lanza, usas inventario y mapa con rutas, y cumples misiones principales y opcionales. Estilo low-poly de isla tropical con una nave nodriza en el cielo, parecido a un juego de supervivencia o crafting.">
+<meta name="claude:search" content="Juego 3D de supervivencia en primera persona en una gran isla invadida por robots, con cinco zonas de clima distinto: bosque, selva lluviosa, dunas calurosas, ciénaga con niebla y picos nevados. Empieza con una cinemática del choque de la nave; luego talas, cazas, fabricas, rompes generadores para abrir zonas y cumples misiones principales y opcionales. Incluye inventario, mapa con zoom y rutas, y menú de pausa; estilo low-poly parecido a un juego de supervivencia o crafting.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -48,6 +48,12 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
 .meter{height:9px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden}
 .meter i{display:block;height:100%;width:100%;border-radius:5px;transition:width .15s}
 #clock{font:700 15px "Barlow Condensed";color:var(--dim);margin-top:6px;display:flex;justify-content:space-between}
+#zone{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.3}#zone b{display:block;font:700 15px "Barlow Condensed"}#zone span{color:var(--dim)}#zone .bad{color:#ffb38a}
+.mapctl{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px}.mapctl button{width:44px;height:44px;font:700 22px "Barlow Condensed";background:rgba(10,18,15,.85);color:var(--ink);border:1px solid rgba(255,255,255,.2);border-radius:6px;cursor:pointer}.mapctl button.w{font-size:13px}
+.zr{display:grid;grid-template-columns:12px 1fr;gap:8px;align-items:start;font-size:13px;margin-bottom:6px;color:var(--dim)}.zr i{width:12px;height:12px;border-radius:3px;margin-top:3px}.zr b{display:block;color:var(--ink);font:700 15px "Barlow Condensed"}.zr.lk{opacity:.5}
+#map{width:min(1280px,96vw)}#qlog{max-height:80vh;overflow:auto}
+#pause .pm{display:flex;flex-direction:column;gap:10px;align-items:center;margin:18px 0}
+#pause .keys{margin-top:8px}
 #obj{position:absolute;right:16px;top:16px;padding:12px 16px;width:min(330px,46vw)}
 #obj small{font:700 12px "Barlow Condensed";color:var(--ember);display:block}
 #obj b{font:700 21px/1.15 "Barlow Condensed";display:block;margin:2px 0}
@@ -94,8 +100,8 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
 .it b{font:700 18px "Barlow Condensed"}.it b i{font-style:normal;color:var(--ember);margin-left:6px}
 .it span{font-size:13px;color:var(--dim);grid-column:2}.it .acts{grid-column:1/-1;display:flex;gap:6px;margin-top:4px}
 .it.equipped{border-color:var(--ember)}
-.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px}
-.mapbox{position:relative;aspect-ratio:1;max-height:72vh;border-radius:8px;overflow:hidden;background:#0a120f}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+.mapbox{position:relative;aspect-ratio:1;width:min(100%,80vh);margin:0 auto;border-radius:8px;overflow:hidden;background:#0a120f;touch-action:none}
 #mapc{width:100%;height:100%;display:block;cursor:crosshair}
 .mhint{font-size:13px;color:var(--dim)}
 #qlog h3{font:700 15px "Barlow Condensed";color:var(--ember);margin:4px 0 6px}
@@ -136,7 +142,7 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
     <div><kbd>Clic</kbd> talar / atacar / cazar</div><div><kbd>E</kbd> interactuar</div>
     <div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>C</kbd> fabricar</div>
     <div><kbd>I</kbd> inventario</div><div><kbd>M</kbd> mapa y rutas</div>
-    <div><kbd>1–4</kbd> cambiar arma</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div>
+    <div><kbd>1–4</kbd> cambiar arma</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>P</kbd> pausa</div>
   </div>
   <div class="warn">Necesita teclado y ratón. Se carga en unos segundos.</div>
 </div>
@@ -152,6 +158,7 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
     <div class="st">Hambre<div class="meter"><i id="mFood" style="background:var(--ember)"></i></div></div>
     <div class="st">Energía<div class="meter"><i id="mSta" style="background:#5fb4e0"></i></div></div>
     <div id="clock"><span id="day">Día 1</span><span id="hour">07:30</span></div>
+    <div id="zone"></div>
   </div>
   <div id="obj" class="panel"><small id="oN">Objetivo 1</small><b id="oT"></b><span id="oD"></span><em id="oP"></em></div>
   <div id="side" class="panel"></div>
@@ -173,13 +180,14 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
     <div id="packbody"></div>
   </div>
   <div id="map" class="panel big">
-    <div class="tabs"><b class="cond" style="font-size:24px">Mapa</b><span class="mhint">Clic: marcar ruta · Clic derecho: quitar último punto</span><button class="x" id="clr">Borrar ruta</button><button class="x" data-close>Cerrar <kbd>M</kbd></button></div>
-    <div class="mapwrap"><div class="mapbox"><canvas id="mapc"></canvas></div><div id="qlog"></div></div>
+    <div class="tabs"><b class="cond" style="font-size:24px">Mapa</b><span class="mhint">Rueda o +/−: zoom · Arrastrar: mover · Clic: marcar ruta · Clic derecho: quitar punto</span><button class="x" id="clr">Borrar ruta</button><button class="x" data-close>Cerrar <kbd>M</kbd></button></div>
+    <div class="mapwrap"><div class="mapbox"><canvas id="mapc"></canvas><div class="mapctl"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button><button id="zme" class="w" aria-label="Centrar en mí">Yo</button><button id="zall" class="w" aria-label="Ver toda la isla">Isla</button></div></div><div id="qlog"></div></div>
   </div>
 </div>
 </div>
 
-<div id="pause" class="ov"><h2>Pausa</h2><p style="color:var(--dim)">Haz clic para continuar</p></div>
+<div id="pause" class="ov"><h2>Pausa</h2><div class="pm"><button class="btn" id="resume">Continuar</button><button class="btn ghost" id="restart">Reiniciar partida</button></div>
+  <div class="keys"><div><kbd>W A S D</kbd> moverse</div><div><kbd>Shift</kbd> correr · <kbd>Espacio</kbd> saltar</div><div><kbd>Clic</kbd> talar / atacar / cazar</div><div><kbd>E</kbd> interactuar</div><div><kbd>I</kbd> inventario · <kbd>C</kbd> fabricar</div><div><kbd>M</kbd> mapa · <kbd>P</kbd> pausa</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>1–4</kbd> cambiar arma</div></div></div>
 <div id="dead" class="ov"><h2>Te desmayaste</h2><p style="color:var(--dim);max-width:460px">Lucía te arrastró de vuelta al campamento. Conservas lo que llevabas.</p><button class="btn" id="revive">Levantarse</button></div>
 <div id="win" class="ov"><h2>Rescatados</h2><p style="color:var(--dim);max-width:520px">El helicóptero vio la baliza. Lucía, Tomás y tú dejan atrás el bosque… pero la nave nodriza sigue en el cielo.</p><table id="wstats"></table><button class="btn" id="again">Jugar de nuevo</button></div>
 
