@@ -5,6 +5,9 @@ const V3 = THREE.Vector3, $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const SEA = -2.5, C = { x: 6, z: 6 }, CR = 78, MAPW = 185;
+// Puerto Alba, la ciudad del capítulo 3, está lejos de la isla (al sur)
+const CITY = { x: 0, z: 1000, hw: 104, sea: 96 };
+function cityH(x, z) { const dx = x - CITY.x, dz = z - CITY.z; if (Math.abs(dx) < 130 && dz > -130 && dz < CITY.sea) return 1; if (dz >= CITY.sea && dz < 128 && Math.abs(dx) < 5) return 1; return -12; }
 
 // ---------- Zonas y relieve ----------
 const ZONES = [
@@ -12,9 +15,11 @@ const ZONES = [
   { id: 'selva', n: 'Selva de las Lluvias', clima: 'Lluvia constante', d: 0, col: 0x2f6b2a },
   { id: 'desierto', n: 'Dunas de Ceniza', clima: 'Calor: el hambre sube rápido', d: Math.PI / 2, col: 0xd5b06a },
   { id: 'pantano', n: 'Ciénaga Gris', clima: 'Niebla y barro: caminas lento', d: Math.PI, col: 0x56603f },
-  { id: 'montanas', n: 'Picos Helados', clima: 'Frío: pierdes salud sin abrigo', d: -Math.PI / 2, col: 0x8a9086 }
+  { id: 'montanas', n: 'Picos Helados', clima: 'Frío: pierdes salud sin abrigo', d: -Math.PI / 2, col: 0x8a9086 },
+  { id: 'ciudad', n: 'Puerto Alba', clima: 'Ciudad en ruinas', d: null, col: 0x77746d }
 ];
 function zoneAt(x, z) {
+  if (z > 800) return 5;
   if (Math.hypot(x, z) < CR) return 0;
   const k = ((Math.round(Math.atan2(z, x) / (Math.PI / 2)) % 4) + 4) % 4; return [1, 2, 3, 4][k];
 }
@@ -26,6 +31,7 @@ function zoneW(x, z) {
 }
 const gs = (x, z, cx, cz, s) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (s * s));
 function H(x, z) {
+  if (z > 800) return cityH(x, z);
   const w = zoneW(x, z);
   let h = 0;
   if (w[0] > 0) { let f = Math.sin(x * .045) * 2.2 + Math.cos(z * .05) * 2 + Math.sin((x + z) * .09) + Math.cos(x * .12 - z * .08) * .6 + 3; f += 13 * Math.exp(-((x - 46) ** 2 + (z + 40) ** 2) / 420); h += w[0] * f; }
@@ -144,7 +150,7 @@ function label(text, color = '#fff', w = 2.4) {
 const GENPOS = { selva: land(68, 4), desierto: land(4, 68), pantano: land(-68, 14), montanas: land(8, -68) };
 const RUINS = land(126, 8, SEA + 1.5), DRONE = land(8, 128, SEA + 1.5), PEAK = peak(0, -124, 14), LAB = land(-124, 8, SEA + .7);
 const BEACON = new V3(46, H(46, -40), -40), CAPS = land(54, 8), NEST = land(-48, 46), SENT = land(40, -112);
-const VILLAGE = land(100, 50, SEA + 1.5), ALPHA = land(-58, -40), TARO = land(-70, 118, SEA + 1);
+const VILLAGE = land(100, 50, SEA + 1.5), ALPHA = land(-58, -40), TARO = land(-70, 118, SEA + 1), TOWER = land(-22, 50);
 const CAVEDEF = [
   { id: 'bosque', n: 'Cueva del Bosque', at: [-32, -26], zone: 0, ores: { coal: 5, iron: 6, copper: 3 }, col: 0x6b5d4f, light: 0xffc890 },
   { id: 'selva', n: 'Gruta de la Selva', at: [112, -40], zone: 1, ores: { iron: 4, copper: 4, gold: 2, coal: 2 }, col: 0x4f5a45, light: 0x9affc0 },
@@ -152,7 +158,7 @@ const CAVEDEF = [
   { id: 'montanas', n: 'Mina Helada', at: [-26, -98], zone: 4, ores: { crystal: 5, iron: 4, coal: 2 }, col: 0x9fb4c4, light: 0x8fd8ff, ice: true }
 ];
 CAVEDEF.forEach(d => d.ent = land(d.at[0], d.at[1], SEA + 1.2));
-const keep = [[46, -40, 9], [-58, -6, 8], [-14, -62, 6], [NEST.x, NEST.z, 10], [-26, 28, 5], [CAPS.x, CAPS.z, 6], [RUINS.x, RUINS.z, 12], [DRONE.x, DRONE.z, 10], [PEAK.x, PEAK.z, 8], [LAB.x, LAB.z, 10], [SENT.x, SENT.z, 10], [100, -18, 5], [22, 112, 5], [-62, 24, 5], [VILLAGE.x, VILLAGE.z, 18], [ALPHA.x, ALPHA.z, 6], [TARO.x, TARO.z, 5]].concat(Object.values(GENPOS).map(p => [p.x, p.z, 8]), CAVEDEF.map(d => [d.ent.x, d.ent.z, 9]));
+const keep = [[TOWER.x, TOWER.z, 26], [46, -40, 9], [-58, -6, 8], [-14, -62, 6], [NEST.x, NEST.z, 10], [-26, 28, 5], [CAPS.x, CAPS.z, 6], [RUINS.x, RUINS.z, 12], [DRONE.x, DRONE.z, 10], [PEAK.x, PEAK.z, 8], [LAB.x, LAB.z, 10], [SENT.x, SENT.z, 10], [100, -18, 5], [22, 112, 5], [-62, 24, 5], [VILLAGE.x, VILLAGE.z, 18], [ALPHA.x, ALPHA.z, 6], [TARO.x, TARO.z, 5]].concat(Object.values(GENPOS).map(p => [p.x, p.z, 8]), CAVEDEF.map(d => [d.ent.x, d.ent.z, 9]));
 const nearKeep = (x, z) => keep.some(k => Math.hypot(x - k[0], z - k[1]) < k[2]);
 const freeSpot = (x, z, d) => Math.hypot(x - C.x, z - C.z) > d;
 function spot(zones, minD = 10, cond) {
@@ -636,7 +642,7 @@ const _a = new V3(), _b = new V3(), _v = new V3(), _d = new V3(), _tmp = new V3(
 
 // ---------- Jugador e inventario ----------
 const P = { pos: new V3(C.x + 2, 0, C.z + 15), yaw: Math.PI * .1, pitch: 0, vy: 0, ground: true, hp: 100, food: 85, sta: 100, bob: 0, zone: 0 };
-const inv = { meat: 0, cooked: 0, stew: 0, wood: 0, stone: 0, fiber: 0, rope: 0, feather: 0, coal: 0, iron: 0, ingot: 0, copper: 0, gold: 0, crystal: 0, scrap: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, arrow: 0, emp: 0, axe: 0, spear: 0, machete: 0, pick: 0, ironpick: 0, bow: 0, sword: 0, lamp: 0, vest: 0, coat: 0, armor: 0, copperarmor: 0, canteen: 0, boots: 0, helmet: 0, amulet: 0, fang: 0 };
+const inv = { meat: 0, cooked: 0, stew: 0, wood: 0, stone: 0, fiber: 0, rope: 0, feather: 0, coal: 0, iron: 0, ingot: 0, copper: 0, gold: 0, crystal: 0, scrap: 0, berries: 1, mush: 0, tuna: 0, hide: 0, ration: 0, bandage: 0, salve: 0, part: 0, arrow: 0, emp: 0, axe: 0, spear: 0, machete: 0, pick: 0, ironpick: 0, bow: 0, sword: 0, lamp: 0, vest: 0, coat: 0, armor: 0, copperarmor: 0, canteen: 0, boots: 0, helmet: 0, amulet: 0, fang: 0, medkit: 0, fuel: 0, battery: 0 };
 const eq = { weapon: null, body: null, acc: null };
 const stats = { kills: 0, trees: 0, side: 0, t0: 0, day: 1, hunt: 0, boars: 0, ores: 0, ingots: 0, yield: 0, raidK: 0, ambK: 0 };
 const flags = {};
@@ -667,7 +673,9 @@ const ITEMS = {
   bow: { n: 'Arco', t: 'weapon', d: 'Dispara flechas a distancia. Daño 30.' }, sword: { n: 'Espada de hierro', t: 'weapon', d: 'Rápida y fuerte. Daño 40.' },
   copperarmor: { n: 'Armadura de cobre', t: 'body', d: 'Reduce el daño un 50 %.' }, helmet: { n: 'Casco de minero', t: 'acc', d: 'Se enciende solo en cuevas y de noche.' },
   amulet: { n: 'Amuleto de la Marea', t: 'acc', d: 'Regalo de Yara. Te curas el doble de rápido.' }, fang: { n: 'Colmillo del alfa', t: 'acc', d: 'Tus golpes hacen un 25 % más de daño.' },
-  stew: { n: 'Guiso de hongos', t: 'food', d: '+55 hambre, +15 salud', food: 55, hp: 15 }
+  stew: { n: 'Guiso de hongos', t: 'food', d: '+55 hambre, +15 salud', food: 55, hp: 15 },
+  medkit: { n: 'Botiquín', t: 'quest', d: 'De la farmacia. Para la capitana Vega.' }, fuel: { n: 'Bidón de combustible', t: 'quest', d: 'Para el motor del barco Gaviota.' },
+  battery: { n: 'Batería de auto', t: 'quest', d: 'Para arrancar el barco de Leo.' }
 };
 const WEAP = { hand: { n: 'Manos', dmg: 8, reach: 2.1, cd: .45, chop: 0 }, axe: { n: 'Hacha', dmg: 18, reach: 2.7, cd: .55, chop: 1 }, spear: { n: 'Lanza', dmg: 32, reach: 3.7, cd: .65, chop: 0 }, machete: { n: 'Plasma', dmg: 50, reach: 3, cd: .45, chop: 2 },
   pick: { n: 'Pico', dmg: 12, reach: 2.7, cd: .5, chop: 0, mine: 1 }, ironpick: { n: 'Pico', dmg: 16, reach: 2.7, cd: .45, chop: 0, mine: 2 }, bow: { n: 'Arco', dmg: 30, reach: 2, cd: .7, chop: 0, bow: true }, sword: { n: 'Espada', dmg: 40, reach: 2.9, cd: .4, chop: 0 } };
@@ -695,7 +703,7 @@ const gAB = new THREE.BoxGeometry(.75, .95, .5), gAH = new THREE.BoxGeometry(.5,
 gAL.translate(0, -.45, 0);
 function spawnAlien(cx, cz, dmin = 28, dmax = 44, o = {}) {
   let x, z, ok = false;
-  for (let i = 0; i < 30 && !ok; i++) { const a = rand(0, 6.28), d = rand(dmin, dmax); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; const cv = caveAt(x, z); ok = cv ? caveInside(cv, x, z, 1) : H(x, z) > SEA + .4 && (!fire.visible || Math.hypot(x - fire.position.x, z - fire.position.z) > 9); }
+  for (let i = 0; i < 30 && !ok; i++) { const a = rand(0, 6.28), d = rand(dmin, dmax); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; const cv = caveAt(x, z); ok = cv ? caveInside(cv, x, z, 1) : H(x, z) > SEA + .4 && !boxHit(x, z, 1.2) && !(cityG.visible && Math.hypot(x - METRO.x, z - METRO.z) < 16) && (!fire.visible || Math.hypot(x - fire.position.x, z - fire.position.z) > 9); }
   if (!ok) return null;
   const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: o.boss ? 0x8a5a3a : 0x6c737d, emissive: 0x000000 });
   mesh(gAB, mat, 0, 1.2, 0, g); mesh(gAH, mat, 0, 1.98, 0, g);
@@ -704,9 +712,9 @@ function spawnAlien(cx, cz, dmin = 28, dmax = 44, o = {}) {
   for (const s of [-.22, .22]) legs.push(mesh(gAL, mat, s, .9, 0, g));
   for (const s of [-.55, .55]) { const a = mesh(gAL, mat, s, 1.6, .1, g); a.scale.y = 1.2; arms.push(a); }
   const sc = o.boss ? 2.3 : 1; g.scale.setScalar(sc);
-  if (o.boss) { const t = label('Centinela', '#ffb347', 3); t.position.y = 3; g.add(t); }
+  if (o.boss) { const t = label(o.name || 'Centinela', '#ffb347', 3); t.position.y = 3; g.add(t); }
   g.position.set(x, baseH(x, z), z); scene.add(g);
-  const a = { raid: !!o.raid, amb: !!o.amb, rise: o.rise || 0, g, mat, legs, arms, hp: o.boss ? 420 : 40, max: o.boss ? 420 : 40, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(3.1, 4.3), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
+  const a = { raid: !!o.raid, amb: !!o.amb, rise: o.rise || 0, g, mat, legs, arms, hp: o.boss ? 420 : 40, max: o.boss ? 420 : 40, cd: 0, flash: 0, dead: 0, flee: 0, sp: o.boss ? 2.8 : rand(3.1, 4.3), t: rand(0, 9), growl: rand(2, 8), stay: !!(o.stay || o.boss), pat: !!o.pat, boss: !!o.boss, sc, home: o.boss ? new V3(cx, 0, cz) : null };
   aliens.push(a); return a;
 }
 function hitAlien(a, d, from) {
@@ -714,11 +722,304 @@ function hitAlien(a, d, from) {
   const k = a.g.position.clone().sub(from || P.pos).setY(0).normalize().multiplyScalar(a.boss ? .2 : 1.2); if (!P.cave || caveInside(P.cave, a.g.position.x + k.x, a.g.position.z + k.z)) a.g.position.add(k);
   if (a.hp <= 0 && !a.dead) {
     a.dead = 1.2; stats.kills++; burst(p, 0x9aa0a6, 14, 5, .16); burst(p, 0xff9a30, 10, 4, .12); sfx.boomS();
-    if (a.raid) stats.raidK++; if (a.amb) stats.ambK++; if (!from && Math.random() < .7) give('scrap', 1);
-    if (a.boss) { sfx.boom(); give('armor', 1); give('stone', 4); toast('¡Centinela destruido! Su chatarra sirve de armadura'); sideDone('sentinel'); }
+    if (a.raid) stats.raidK++; if (a.amb) stats.ambK++; if (a.pat) stats.patK = (stats.patK || 0) + 1; if (!from && Math.random() < .7) give('scrap', 1);
+    if (a.boss && a.jam) { sfx.boom(); give('scrap', 5); toast('¡Centinela urbano destruido!'); }
+    else if (a.boss) { sfx.boom(); give('armor', 1); give('stone', 4); toast('¡Centinela destruido! Su chatarra sirve de armadura'); sideDone('sentinel'); }
   }
 }
 function hurt(d) { if (eq.body === 'vest') d *= .6; else if (eq.body === 'armor') d *= .45; else if (eq.body === 'copperarmor') d *= .5; P.hp -= d; sfx.hurt(); vig = Math.min(1, vig + .6); shake = .25; }
+
+// ---------- Estructuras robot que se rompen a golpes ----------
+const structs = [];
+function makeStruct(o) { const s = Object.assign({ dead: false, on: () => true, r: 1.5 }, o); s.hp = s.max; structs.push(s); return s; }
+function hitStruct(s, dmg, w) {
+  if (s.dead || !s.on()) return;
+  s.hp -= dmg; sfx.hit(); const p = s.pts[(Math.random() * s.pts.length) | 0]; burst(_tmp.copy(p), s.fx || 0xffd35a, 9, 3, .09); shake = Math.max(shake, .08);
+  if (s.flash) { s.flash.material.color.set(0xffffff); setTimeout(() => s.flash.material.color.set(s.flashC), 90); }
+  if (s.hp <= 0) { s.dead = true; s.hp = 0; s.die(false); hudDirty = true; }
+}
+const structP = s => s.dead ? 'Destruida' : `${s.n} ${Math.max(0, Math.ceil(s.hp))}/${s.max}`;
+
+// Torre antiaérea de la isla (capítulo 2)
+const towerG = new THREE.Group(); towerG.position.copy(TOWER); towerG.visible = false; scene.add(towerG);
+let towerTop, towerCore;
+{ const d = M(0x2b2f36), m2 = M(0x50565f);
+  mesh(new THREE.BoxGeometry(5, .8, 5), d, 0, .4, 0, towerG);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = mesh(new THREE.BoxGeometry(.35, 16.4, .35), m2, x * 1.05, 8.4, z * 1.05, towerG); l.rotation.set(z * .045, 0, -x * .045); }
+  for (let i = 1; i < 5; i++) mesh(new THREE.BoxGeometry(2.7 - i * .28, .22, 2.7 - i * .28), d, 0, i * 3.3, 0, towerG);
+  mesh(new THREE.CylinderGeometry(1.2, 1.5, 1.6, 8), d, 0, 1.6, 0, towerG);
+  towerCore = mesh(new THREE.OctahedronGeometry(.9, 0), B(0xff3b30), 0, 3, 0, towerG);
+  towerTop = new THREE.Group(); towerTop.position.y = 16.8; towerG.add(towerTop);
+  mesh(new THREE.BoxGeometry(2.4, 1.2, 2.4), d, 0, 0, 0, towerTop);
+  for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.18, .18, 3.4, 6), m2, s * .6, .9, 1.2, towerTop).rotation.x = 1.1;
+  mesh(new THREE.SphereGeometry(.3, 6, 4), B(0xff3b30), 0, .8, 0, towerTop);
+  const lab = label('Torre antiaérea', '#ff8a7a', 3.4); lab.position.y = 20; towerG.add(lab); }
+const towerBeam = mesh(gLaser, B(0xff3b30), 0, -99, 0, scene); towerBeam.visible = false; towerBeam.scale.x = towerBeam.scale.y = 2;
+const towerCol = addCol(TOWER.x, TOWER.z, 2.7); towerCol.on = false;
+let towerFall = -1, towerShot = 0;
+const towerS = makeStruct({ n: 'Núcleo de la torre', max: 320, pts: [TOWER.clone().setY(TOWER.y + 3), TOWER.clone().setY(TOWER.y + 1.6)], r: 1.7, flash: towerCore, flashC: 0xff3b30, on: () => towerG.visible,
+  die: silent => { towerCore.visible = false; towerBeam.visible = false; flags.towerDown = true; towerFall = silent ? 3 : 0; if (silent) { towerG.rotation.z = 1.45; towerCol.on = false; return; }
+    sfx.boom(); shake = 1; burst(_a.copy(TOWER).setY(TOWER.y + 3), 0xff9a30, 40, 8, .3); for (let i = 0; i < 16; i++) puff(_a.copy(TOWER).setY(TOWER.y + rand(1, 14)), 0x333333, rand(.8, 1.6), new V3(rand(-1, 1), rand(1, 3), rand(-1, 1)), 4, 3, 0, .6); toast('¡La torre antiaérea se derrumba!'); } });
+
+// ---------- Puerto Alba: la ciudad en ruinas (capítulo 3) ----------
+let cseed = 12345; const sr = (a = 0, b = 1) => { cseed = (cseed * 16807) % 2147483647; return a + (cseed / 2147483647) * (b - a); };
+const CL = (dx, dz, y = 1) => new V3(CITY.x + dx, y, CITY.z + dz);
+const cityG = new THREE.Group(); cityG.visible = false; scene.add(cityG);
+const boxes = [];
+function addBox(x, z, hw, hd) { const b = { x, z, hw, hd, on: true }; boxes.push(b); return b; }
+function boxHit(x, z, m = 0) { for (const b of boxes) if (b.on && Math.abs(x - b.x) < b.hw + m && Math.abs(z - b.z) < b.hd + m) return b; return null; }
+const inCity = () => cityG.visible && !P.cave;
+const CRX = [-60, 0, 60], CRZ = [-60, 0, 52];
+function cityCell(dx, dz) {
+  if (dz >= CITY.sea) return Math.abs(dx) < 5 && dz < 128 ? 'pier' : 'sea';
+  if (Math.abs(dx) > CITY.hw || dz < -CITY.hw) return 'out';
+  if (dz > 58) return 'port';
+  for (const r of CRX) if (Math.abs(dx - r) < 6) return 'road';
+  for (const r of CRZ) if (Math.abs(dz - r) < 6) return 'road';
+  if (dx > 6 && dx < 54 && dz > -54 && dz < -6) return 'plaza';
+  return 'walk';
+}
+const PHARM = CL(-30, -24), SUPER = CL(-88, 26), METRO = CL(30, 24), GAS = CL(-80, 76), DOCK = CL(0, 90), BOAT = CL(13, 116, SEA + .2), JAM = CL(34, -34), POLICE = CL(30, -84), MIA = CL(86, -19), CRASH = CL(-30, 2), CATP = CL(-63, -84);
+// Suelo: asfalto, veredas, plaza y muelle
+{
+  const S = 280, N = 140, g0 = new THREE.PlaneGeometry(S, S, N, N); g0.rotateX(-Math.PI / 2); g0.translate(CITY.x, 0, CITY.z);
+  const p0 = g0.attributes.position; for (let i = 0; i < p0.count; i++) p0.setY(i, H(p0.getX(i), p0.getZ(i)));
+  const g = g0.toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i += 3) {
+    const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
+    const dx = x - CITY.x, dz = z - CITY.z, cell = cityCell(dx, dz), n = Math.sin(x * .7) * Math.cos(z * .6) + Math.sin(x * .13 + z * .21);
+    if (y < .5) c.set(0x45484a);
+    else if (cell === 'road') { c.set(n > 1.2 ? 0x4a4a48 : 0x38393b); if ((CRX.some(r => Math.abs(dx - r) < 1) && ((dz % 8) + 8) % 8 < 4) || (CRZ.some(r => Math.abs(dz - r) < 1) && ((dx % 8) + 8) % 8 < 4)) c.set(0xb8b088); }
+    else if (cell === 'walk') c.set(n > .9 ? 0x8a8780 : 0x7a7872);
+    else if (cell === 'plaza') c.set(n > .5 ? 0x5e6248 : n < -.8 ? 0x55553e : 0x6e6c5c);
+    else if (cell === 'port') c.set(n > 1 ? 0x6e6a62 : 0x77746d);
+    else if (cell === 'pier') c.set(0x6b5a44);
+    else c.set(0x5e5a54);
+    if (n < -1.55) c.multiplyScalar(.5);
+    const j = 1 + (Math.random() - .5) * .06;
+    for (let k = 0; k < 3; k++) { col[(i + k) * 3] = c.r * j; col[(i + k) * 3 + 1] = c.g * j; col[(i + k) * 3 + 2] = c.b * j; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); g0.dispose();
+  cityG.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })));
+}
+// Edificios con ventanas
+function winTex(wall) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#' + wall.toString(16).padStart(6, '0'); x.fillRect(0, 0, 128, 128);
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+    const br = sr(); x.fillStyle = br < .35 ? '#0c0d10' : br < .8 ? '#26303a' : br < .95 ? '#46566a' : '#8a7a40'; x.fillRect(k * 32 + 7, r * 32 + 8, 18, 17);
+    if (br < .35) { x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(k * 32 + 4, r * 32 + 1, 24, 7); }
+  }
+  for (let i = 0; i < 6; i++) { x.fillStyle = 'rgba(30,25,20,.18)'; x.fillRect(sr(0, 128), 0, sr(2, 6), 128); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const mBld = [0x8c8a84, 0x9c8c7a, 0x707882, 0xa79c8a, 0x7d6f63].map(c => new THREE.MeshLambertMaterial({ map: winTex(c) }));
+const mConc = M(0x7a7770), mRub = M(0x6f6a63), mRub2 = M(0x8a847a), mSoot = M(0x262422), mRust = M(0x7a4a2e), mMetal = M(0x5a5e62);
+const gRubC = new THREE.DodecahedronGeometry(1, 0);
+function bUV(geo, w, h, d) { const uv = geo.attributes.uv; for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; if (f === 2 || f === 3) uv.setXY(i, 0, 0); else uv.setXY(i, uv.getX(i) * (f < 2 ? d : w) / 14, uv.getY(i) * h / 12.8); } }
+function rubble(x, z, s) {
+  for (let i = 0; i < 5; i++) { const r = mesh(gRubC, i % 2 ? mRub : mRub2, x + sr(-s, s) * .6, 1 + s * .2, z + sr(-s, s) * .6, cityG); r.scale.set(s * sr(.4, .8), s * sr(.25, .55), s * sr(.4, .8)); r.rotation.set(sr(0, 3), sr(0, 3), 0); }
+  if (s < 1) addStep(x, z, s, 1 + s * .45); else addCol(x, z, s * .85);
+}
+function bldg(x, z, w, d, h, o = {}) {
+  const geo = new THREE.BoxGeometry(w, h, d); bUV(geo, w, h, d);
+  const m = mesh(geo, mBld[o.m !== undefined ? o.m : (sr(0, mBld.length) | 0)], x, 1 + h / 2, z, cityG);
+  if (o.broken) {
+    for (let i = 0; i < 4; i++) { const cw = sr(w * .2, w * .5), ch = sr(1, 4), cd = sr(d * .2, d * .5), c = mesh(new THREE.BoxGeometry(cw, ch, cd), m.material, x + sr(-w, w) * .3, 1 + h + ch / 2 - .4, z + sr(-d, d) * .3, cityG); c.rotation.set(sr(-.3, .3), sr(-.3, .3), sr(-.3, .3)); }
+    for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(.12, sr(1.5, 3), .12), mRust, x + sr(-w, w) * .4, 1 + h + 1, z + sr(-d, d) * .4, cityG).rotation.z = sr(-.5, .5);
+    const s = mesh(new THREE.BoxGeometry(w * sr(.3, .7), sr(3, 7), .1), mSoot, x + sr(-w, w) * .15, 1 + h * sr(.45, .8), z + d / 2 + .06, cityG); s.material = mSoot;
+  }
+  if (o.rubble !== false && sr() < .7) rubble(x + sr(-w, w) * .3, z + (sr() < .5 ? -1 : 1) * (d / 2 + 1.1), sr(.6, 1.3));
+  addBox(x, z, w / 2, d / 2); return m;
+}
+function ruin(x, z, w, d, h) {
+  const m = mBld[sr(0, mBld.length) | 0];
+  for (const [ox, oz, ww, dd] of [[0, -d / 2, w, .6], [-w / 2, 0, .6, d], [w / 2, -d / 4, .6, d / 2]]) { const hh = sr(h * .3, h), geo = new THREE.BoxGeometry(ww, hh, dd); bUV(geo, ww, hh, dd); mesh(geo, m, x + ox, 1 + hh / 2, z + oz, cityG); addBox(x + ox, z + oz, ww / 2, dd / 2); }
+  const slab = mesh(new THREE.BoxGeometry(w * .8, .5, d * .6), mConc, x + w * .1, 1 + h * .2, z + d * .1, cityG); slab.rotation.set(sr(-.4, .4), 0, sr(.3, .55));
+  const mound = mesh(gRubC, mRub, x, 1, z + d * .05, cityG); mound.scale.set(w * .45, h * .22, d * .42); mound.rotation.y = sr(0, 3);
+  for (let i = 0; i < 6; i++) { const r = mesh(gRubC, i % 2 ? mRub2 : mConc, x + sr(-w, w) * .4, 1 + sr(.5, h * .2), z + sr(-d, d) * .4, cityG); r.scale.setScalar(sr(.6, 1.6)); r.rotation.set(sr(0, 3), sr(0, 3), 0); }
+  addBox(x, z + d * .05, w * .38, d * .36);
+}
+function fillBlock(x0, x1, z0, z1) {
+  const nx = x1 - x0 > 30 ? 2 : 1, nz = z1 - z0 > 30 ? 2 : 1, lw = (x1 - x0 - 6) / nx, ld = (z1 - z0 - 6) / nz;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const cx = x0 + 3 + lw * (i + .5), cz = z0 + 3 + ld * (k + .5), w = lw * sr(.7, .9), d = ld * sr(.7, .9), r = sr();
+    if (r < .55) bldg(CITY.x + cx, CITY.z + cz, w, d, sr(8, 30), { broken: sr() < .6 });
+    else if (r < .85) ruin(CITY.x + cx, CITY.z + cz, w, d, sr(6, 16));
+    else { rubble(CITY.x + cx, CITY.z + cz, sr(1.4, 2.4)); rubble(CITY.x + cx + sr(-4, 4), CITY.z + cz + sr(-4, 4), sr(.6, 1)); }
+  }
+}
+// Tiendas con el frente abierto (la abertura mira a +z antes de rotar)
+function shop(x, z, w, d, h, rot, sign, signC) {
+  const g = new THREE.Group(); g.position.set(x, 1, z); g.rotation.y = rot; cityG.add(g);
+  const mw = mBld[3], t = .4, c = Math.cos(rot), s = Math.sin(rot), sw = Math.abs(s) > .5;
+  const wall = (lx, lz, ww, dd, hh) => { const geo = new THREE.BoxGeometry(ww, hh, dd); bUV(geo, ww, hh, dd); mesh(geo, mw, lx, hh / 2, lz, g); addBox(x + lx * c + lz * s, z - lx * s + lz * c, (sw ? dd : ww) / 2, (sw ? ww : dd) / 2); };
+  wall(0, -d / 2, w, t, h); wall(-w / 2, 0, t, d, h); wall(w / 2, 0, t, d, h); wall(-w / 2 + 1.6, d / 2, 3.2, t, h); wall(w / 2 - 1.6, d / 2, 3.2, t, h);
+  mesh(new THREE.BoxGeometry(w - 6.4, h - 3.4, t), mw, 0, 3.4 + (h - 3.4) / 2, d / 2, g);
+  mesh(new THREE.BoxGeometry(w + .4, .35, d + .4), mConc, 0, h, 0, g); mesh(new THREE.BoxGeometry(w - .8, .04, d - .8), M(0x5c5852), 0, .03, 0, g);
+  for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(w * .5, 1.8, .5), M(0x6a5a4a), sr(-w, w) * .15, .9, -d / 2 + 1.2 + i * 2.6, g).rotation.y = sr(-.2, .2);
+  for (let i = 0; i < 8; i++) mesh(new THREE.BoxGeometry(sr(.2, .5), .02, sr(.2, .5)), M(0x9ab0b8), sr(-w, w) * .3, .06, d / 2 + sr(-1, 1.5), g).rotation.y = sr(0, 3);
+  if (sign) { const tx = label(sign, signC, w * .55); tx.position.set(0, h + 1.1, d / 2); g.add(tx); }
+  return g;
+}
+shop(PHARM.x, PHARM.z, 14, 10, 5, 0, 'Farmacia', '#7fe08a');
+mesh(new THREE.BoxGeometry(.5, 1.6, .2), B(0x3ad06a), PHARM.x - 4.5, 5.4, PHARM.z + 5.4, cityG); mesh(new THREE.BoxGeometry(1.6, .5, .2), B(0x3ad06a), PHARM.x - 4.5, 5.4, PHARM.z + 5.4, cityG);
+shop(SUPER.x, SUPER.z, 22, 16, 6, Math.PI / 2, 'Supermercado', '#ffd060');
+shop(POLICE.x, POLICE.z, 20, 12, 7, 0, 'Comisaría', '#8fc3ff');
+// Bloques de la ciudad
+fillBlock(-104, -66, -104, -66); fillBlock(-54, -6, -104, -66); fillBlock(66, 104, -104, -66); fillBlock(-104, -66, -54, -6);
+fillBlock(-54, -6, 6, 46); fillBlock(66, 104, 6, 46);
+bldg(CITY.x + 14, CITY.z - 90, 10, 20, 12, { broken: true }); ruin(CITY.x + 47, CITY.z - 88, 12, 22, 10);
+bldg(CITY.x - 46, CITY.z - 30, 12, 40, 16, { broken: true }); ruin(CITY.x - 14, CITY.z - 32, 12, 34, 12);
+bldg(CITY.x - 98, CITY.z + 40, 8, 10, 9); ruin(CITY.x - 74, CITY.z + 40, 10, 8, 5);
+ruin(CITY.x + 86, CITY.z - 36, 30, 24, 20); bldg(CITY.x + 72, CITY.z - 28, 6, 30, 14, { broken: true, rubble: false });
+// Bolsillo de escombros donde quedó atrapada Mía
+addBox(MIA.x - 5, MIA.z, .5, 3.2); addBox(MIA.x + 5, MIA.z, .5, 3.2);
+mesh(new THREE.BoxGeometry(1, 4, 6.4), mBld[0], MIA.x - 5, 3, MIA.z, cityG); mesh(new THREE.BoxGeometry(1, 3, 6.4), mBld[0], MIA.x + 5, 2.5, MIA.z, cityG);
+const miaRub = new THREE.Group(); cityG.add(miaRub);
+for (let i = 0; i < 9; i++) { const r = mesh(gRubC, i % 2 ? mRub : mRub2, MIA.x + sr(-4, 4), 1 + sr(.3, 2), MIA.z + 4 + sr(-.6, .6), miaRub); r.scale.set(sr(.8, 1.6), sr(.6, 1.2), sr(.6, 1)); r.rotation.set(sr(0, 3), sr(0, 3), 0); }
+const miaBox = addBox(MIA.x, MIA.z + 4, 4.6, 1);
+const miaS = makeStruct({ n: 'Escombros', max: 70, pts: [MIA.clone().setY(1.6).setZ(MIA.z + 4), MIA.clone().setY(2.6).setZ(MIA.z + 4).setX(MIA.x - 2), MIA.clone().setY(2).setZ(MIA.z + 4).setX(MIA.x + 2)], r: 1.6, fx: 0x8a847a, on: () => cityG.visible && reached('c3mia'),
+  die: silent => { miaRub.visible = false; miaBox.on = false; if (!silent) { sfx.boomS(); for (let i = 0; i < 14; i++) puff(_a.set(MIA.x + rand(-4, 4), 1.5, MIA.z + 4), 0x8a847a, rand(.5, 1), new V3(rand(-1, 1), rand(0, 2), rand(-1, 1)), 2, 2, 0, .6); toast('¡Apartaste los escombros!'); } } });
+// Plaza central con fuente, bancos y árboles muertos
+{ mesh(new THREE.CylinderGeometry(4, 4.4, .8, 16), mConc, CITY.x + 16, 1.4, CITY.z - 16, cityG); mesh(new THREE.CylinderGeometry(3.5, 3.5, .1, 16), M(0x3a4a48), CITY.x + 16, 1.8, CITY.z - 16, cityG); addCol(CITY.x + 16, CITY.z - 16, 4.3);
+  const st = mesh(new THREE.BoxGeometry(.8, 3, .8), M(0x6a7a6a), CITY.x + 19, 1.6, CITY.z - 14, cityG); st.rotation.z = 1.4;
+  for (let i = 0; i < 7; i++) { const x = CITY.x + sr(10, 50), z = CITY.z + sr(-50, -10); if (Math.hypot(x - JAM.x, z - JAM.z) < 8 || Math.hypot(x - CITY.x - 16, z - CITY.z + 16) < 6) continue; const t = mesh(new THREE.CylinderGeometry(.15, .25, 4, 5), mDead, x, 3, z, cityG); t.rotation.z = sr(-.2, .2); for (let k = 0; k < 3; k++) { const b = mesh(new THREE.CylinderGeometry(.05, .09, 1.8, 4), mDead, x, 4 + k * .4, z, cityG); b.rotation.set(sr(-1, 1), 0, sr(-1.1, 1.1)); } addCol(x, z, .3); }
+  for (let i = 0; i < 4; i++) { const b = new THREE.Group(); b.position.set(CITY.x + 10 + i * 10, 1, CITY.z - 8); cityG.add(b); mesh(new THREE.BoxGeometry(2, .1, .6), M(0x6a4a2e), 0, .5, 0, b); mesh(new THREE.BoxGeometry(2, .5, .1), M(0x6a4a2e), 0, .8, -.3, b); addStep(b.position.x, b.position.z, .8, 1.55); } }
+// Refugio en la estación de metro: barricada, carpas y fogata
+const campFire = new THREE.Group(); campFire.position.copy(METRO); cityG.add(campFire);
+const campFlames = buildFireModel(campFire); addCol(METRO.x, METRO.z, .8);
+{ for (let i = 0; i < 34; i++) { const a = -Math.PI / 2 + .55 + i / 34 * (Math.PI * 2 - 1.1), x = METRO.x + Math.cos(a) * 13, z = METRO.z + Math.sin(a) * 13; const b = mesh(new THREE.BoxGeometry(1.4, .9, .7), M(i % 2 ? 0x8a7a5a : 0x7a6a4a), x, 1.45, z, cityG); b.rotation.y = -a; mesh(new THREE.BoxGeometry(1.3, .5, .65), M(0x9a8a6a), x, 2.1, z, cityG).rotation.y = -a + .2; addCol(x, z, .75); }
+  for (const [dx, dz, c] of [[-6, 6, 0x3a6a8a], [6, 6, 0x8a5a3a], [-7, -3, 0x5a7a4a]]) { const t = mesh(new THREE.ConeGeometry(1.8, 2.2, 4), M(c), METRO.x + dx, 2.1, METRO.z + dz, cityG); t.rotation.y = Math.PI / 4; addCol(METRO.x + dx, METRO.z + dz, 1.5); }
+  const ent = new THREE.Group(); ent.position.set(METRO.x + 4, 1, METRO.z + 16); cityG.add(ent);
+  mesh(new THREE.BoxGeometry(7, 3, 5), mConc, 0, 1.5, 0, ent); mesh(new THREE.BoxGeometry(4, 2.4, .1), M(0x0a0a0c), 0, 1.2, -2.52, ent);
+  mesh(new THREE.CylinderGeometry(.08, .08, 4, 5), mMetal, -3.2, 2, -2.6, ent); const ms = label('M  Metro', '#ffd060', 2.6); ms.position.set(-3.2, 4.4, -2.6); ent.add(ms);
+  addBox(METRO.x + 4, METRO.z + 16, 3.5, 2.5);
+  for (let i = 0; i < 5; i++) mesh(new THREE.BoxGeometry(.6, .4, .4), M([0xb8925a, 0x5a6a4a][i % 2]), METRO.x - 3 + i * .7, 1.2, METRO.z + 9, cityG); }
+const cityLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xff7a30, 0, 30, 1.4); scene.add(l); return l; });
+const cityFires = [CL(80, -42, 3), CL(-46, -82, 2), CL(72, 80, 2)];
+const cityFlames = [];
+cityFires.forEach(p => { const g = new THREE.Group(); g.position.copy(p); cityG.add(g); for (let i = 0; i < 4; i++) cityFlames.push(mesh(new THREE.ConeGeometry(sr(.5, .9), sr(1.4, 2.4), 6), B(i % 2 ? 0xffb347 : 0xff5a1f), sr(-1, 1), .8, sr(-1, 1), g)); });
+// Gasolinera, depósitos y contenedores del puerto
+{ const g = new THREE.Group(); g.position.copy(GAS); cityG.add(g);
+  for (const [x, z] of [[-6, -4], [6, -4], [-6, 4], [6, 4]]) { mesh(new THREE.BoxGeometry(.4, 5, .4), mConc, x, 2.5, z, g); addCol(GAS.x + x, GAS.z + z, .3); }
+  const roof = mesh(new THREE.BoxGeometry(15, .5, 11), M(0xe8e4dc), 0, 5.2, 0, g); roof.rotation.z = .08; mesh(new THREE.BoxGeometry(15.2, .4, 11.2), M(0xc0392b), 0, 4.8, 0, g).rotation.z = .08;
+  for (const x of [-2.5, 2.5]) { mesh(new THREE.BoxGeometry(.9, 1.6, .6), M(0xc0392b), x, .8, 0, g); mesh(new THREE.BoxGeometry(.7, .4, .62), M(0x222222), x, 1.3, 0, g); addCol(GAS.x + x, GAS.z, .6); }
+  const lb = label('Gasolinera', '#ff8a7a', 4); lb.position.set(0, 7, 0); g.add(lb);
+  bldg(GAS.x, GAS.z + 13, 10, 5, 4, { m: 3, rubble: false }); }
+bldg(CITY.x + 64, CITY.z + 78, 26, 16, 9, { m: 2, broken: true }); ruin(CITY.x + 94, CITY.z + 78, 14, 14, 8);
+for (let i = 0; i < 9; i++) { const x = CITY.x + 22 + (i % 3) * 7, z = CITY.z + 70 + ((i / 3) | 0) * 4.6, h = (i % 2) ? 2.6 : 5.2; mesh(new THREE.BoxGeometry(6, h, 2.5), M([0x2a6a8a, 0xb8432a, 0x3a7a4a, 0xc8a040][i % 4]), x, 1 + h / 2, z, cityG); addBox(x, z, 3, 1.25); }
+// Muelle, barco y bordes
+{ mesh(new THREE.BoxGeometry(10, .5, 32), M(0x6b5a44), DOCK.x, .76, CITY.z + 112, cityG);
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.2, .2, 14, 5), M(0x4a3a2a), DOCK.x + s * 4.8, -5.5, CITY.z + 98 + i * 4.2, cityG);
+  for (let i = 0; i < 6; i++) mesh(new THREE.CylinderGeometry(.25, .3, .7, 6), mMetal, DOCK.x + (i % 2 ? 4.4 : -4.4), 1.35, CITY.z + 100 + i * 5, cityG); }
+const boat = new THREE.Group(); boat.position.copy(BOAT); cityG.add(boat);
+{ const hull = M(0xe8e4dc), red = M(0xc0392b);
+  mesh(new THREE.BoxGeometry(5, 2.4, 13), hull, 0, 0, 0, boat); const bow = mesh(new THREE.CylinderGeometry(0, 2.5, 4, 4, 1), hull, 0, 0, 8.4, boat); bow.rotation.x = Math.PI / 2; bow.rotation.y = Math.PI / 4; bow.scale.set(1, 1, .48);
+  mesh(new THREE.BoxGeometry(5.1, .5, 13.1), red, 0, -.9, 0, boat); mesh(new THREE.BoxGeometry(4.6, .2, 12.4), M(0x8a6a4a), 0, 1.25, 0, boat);
+  mesh(new THREE.BoxGeometry(3.4, 2.2, 4), hull, 0, 2.4, -2, boat); mesh(new THREE.BoxGeometry(3.5, .7, 4.1), M(0x2a3a4a), 0, 2.9, -2, boat);
+  mesh(new THREE.CylinderGeometry(.1, .1, 6, 5), mMetal, 0, 5, -2.5, boat); const nm = label('Gaviota', '#ffffff', 3); nm.position.set(0, 7.6, 0); boat.add(nm); }
+for (const [x0, x1, z0, z1, alongX] of [[-130, 130, -130, -106, true], [-130, -106, -106, 96, false], [106, 130, -106, 96, false]]) {
+  for (let s = alongX ? x0 : z0; s < (alongX ? x1 : z1); s += sr(10, 16)) { const w = sr(9, 15), d = sr(9, 15), h = sr(18, 46), x = alongX ? s : sr(x0 + 5, x1 - 5), z = alongX ? sr(z0 + 5, z1 - 5) : s; const geo = new THREE.BoxGeometry(w, h, d); bUV(geo, w, h, d); mesh(geo, mBld[sr(0, 5) | 0], CITY.x + x, 1 + h / 2, CITY.z + z, cityG); }
+}
+const mWall = B(0xff3b30, { transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
+for (const [dx, dz, rot] of [[-60, -100, 0], [0, -100, 0], [60, -100, 0], [-100, -60, 1], [-100, 0, 1], [-100, 52, 1], [100, -60, 1], [100, 0, 1], [100, 52, 1], [-100, 77, 1], [100, 77, 1]]) {
+  const x = CITY.x + dx, z = CITY.z + dz; rubble(x + (rot ? 0 : sr(-3, 3)), z + (rot ? sr(-3, 3) : 0), 2.4);
+  const f = mesh(new THREE.PlaneGeometry(14, 6), mWall, x + (rot ? (dx > 0 ? 2 : -2) : 0), 4, z + (rot ? 0 : -2), cityG); f.rotation.y = rot ? Math.PI / 2 : 0;
+}
+// Autos abandonados, colectivo quemado, faroles y cráteres
+const cars = [];
+function car(x, z, rot, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, 1, z); g.rotation.y = rot; cityG.add(g);
+  const mb = o.burnt ? mSoot : M(o.c || [0x8a2a24, 0x2a4a7a, 0xc8c2b8, 0x3a5a3a, 0xd8b03a][sr(0, 5) | 0]);
+  mesh(new THREE.BoxGeometry(1.8, .7, 4.1), mb, 0, .65, 0, g); mesh(new THREE.BoxGeometry(1.6, .62, 2.1), mb, 0, 1.3, -.25, g);
+  mesh(new THREE.BoxGeometry(1.64, .44, 1.9), o.burnt ? mSoot : M(0x1e2834), 0, 1.33, -.25, g);
+  for (const [wx, wz] of [[-.85, 1.3], [.85, 1.3], [-.85, -1.3], [.85, -1.3]]) mesh(new THREE.CylinderGeometry(.36, .36, .25, 8), M(0x1a1a1a), wx, .36, wz, g).rotation.z = Math.PI / 2;
+  const hood = new THREE.Group(); hood.position.set(0, 1, .95); g.add(hood); mesh(new THREE.BoxGeometry(1.7, .06, 1.1), mb, 0, 0, .55, hood);
+  const mark = mesh(new THREE.OctahedronGeometry(.25, 0), B(0xffd060), 0, 2.4, 1.4, g); mark.visible = false;
+  const along = Math.abs(Math.sin(rot)) > .7; addBox(x, z, along ? 2.05 : .95, along ? .95 : 2.05);
+  const c = { g, hood, mark, bat: !!o.bat, taken: false, pos: new V3(x + Math.sin(rot) * 2.7, 1.5, z + Math.cos(rot) * 2.7) }; cars.push(c);
+  if (c.bat) ints.push({ pos: c.pos, r: 2.6, on: () => at('c3bat') && !c.taken, label: () => 'Sacar la batería', act: () => { c.taken = true; c.hood.rotation.x = 0; c.mark.visible = false; give('battery', 1); sfx.pick(); noise(.2, .2, 3000); } });
+  return c;
+}
+for (const [dx, dz, r] of [[-57, 30, 0], [3, -40, Math.PI], [57, 20, 0], [-20, 3, Math.PI / 2], [40, 55, -Math.PI / 2], [-40, -57, Math.PI / 2]]) car(CITY.x + dx, CITY.z + dz, r, { bat: true });
+for (let i = 0; i < 26; i++) {
+  const onX = sr() < .5, r = (onX ? CRX : CRZ)[sr(0, 3) | 0], s = sr(-96, onX ? 50 : 96), lane = (sr() < .5 ? -3 : 3) + sr(-.5, .5);
+  const dx = onX ? r + lane : s, dz = onX ? s : r + lane;
+  if (CRX.some(q => Math.abs(dx - q) < 7) && CRZ.some(q => Math.abs(dz - q) < 7)) continue;
+  if (Math.hypot(dx + 30, dz - 2) < 9 || Math.hypot(dx - 30, dz - 10) < 9 || boxHit(CITY.x + dx, CITY.z + dz, 2.2)) continue;
+  car(CITY.x + dx, CITY.z + dz, (onX ? 0 : Math.PI / 2) + (sr() < .5 ? Math.PI : 0) + sr(-.25, .25), { burnt: sr() < .45 });
+}
+{ const g = new THREE.Group(); g.position.set(CITY.x + 78, 1, CITY.z + 3); g.rotation.y = Math.PI / 2 + .1; cityG.add(g);
+  mesh(new THREE.BoxGeometry(2.6, 3, 11), mSoot, 0, 1.9, 0, g); mesh(new THREE.BoxGeometry(2.62, .9, 10.6), M(0x0a0a0a), 0, 2.4, 0, g); addBox(CITY.x + 78, CITY.z + 3, 5.6, 1.4); }
+for (const r of CRX) for (let dz = -90; dz < 56; dz += 22) { const x = CITY.x + r + 6.5, z = CITY.z + dz; if (boxHit(x, z, .3)) continue; const p = mesh(new THREE.CylinderGeometry(.08, .1, 6, 5), mMetal, x, 4, z, cityG); if (sr() < .35) p.rotation.z = sr(-.6, .6); else mesh(new THREE.BoxGeometry(1.2, .15, .3), mMetal, x - .5, 6.9, z, cityG); addCol(x, z, .2); }
+for (let i = 0; i < 7; i++) { const x = CITY.x + sr(-90, 90), z = CITY.z + sr(-90, 45); if (boxHit(x, z, 3)) continue; const c = mesh(new THREE.CircleGeometry(sr(2, 3.4), 10), M(0x1a1918), x, 1.04, z, cityG); c.rotation.x = -Math.PI / 2; for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; mesh(gRubC, mRub, x + Math.cos(a) * 3, 1.1, z + Math.sin(a) * 3, cityG).scale.set(.6, .3, .6); } }
+// Robots destruidos tirados en la calle
+for (let i = 0; i < 6; i++) { const x = CITY.x + sr(-80, 80), z = CITY.z + sr(-80, 50); if (boxHit(x, z, 2)) continue; const g = new THREE.Group(); g.position.set(x, 1.2, z); g.rotation.set(1.5, sr(0, 6), 0); cityG.add(g); mesh(gAB, mMetal, 0, 0, 0, g); mesh(gAH, mMetal, 0, .8, 0, g); mesh(gAL, mMetal, .3, -.4, 0, g).rotation.z = .6; addStep(x, z, .7, 1.6); }
+// Antena robot de la plaza (bloquea motores y radios)
+const jamG = new THREE.Group(); jamG.position.copy(JAM); cityG.add(jamG);
+let jamCore, jamRings = [];
+{ const d = M(0x2b2f36), m2 = M(0x50565f);
+  mesh(new THREE.BoxGeometry(5, 1, 5), d, 0, .5, 0, jamG); mesh(new THREE.CylinderGeometry(1.3, 1.7, 2, 8), d, 0, 2, 0, jamG);
+  jamCore = mesh(new THREE.OctahedronGeometry(1, 0), B(0xff3b30), 0, 3.6, 0, jamG);
+  mesh(new THREE.CylinderGeometry(.25, .6, 22, 6), m2, 0, 14, 0, jamG);
+  for (let i = 0; i < 3; i++) { const r = mesh(new THREE.TorusGeometry(2.2 - i * .4, .12, 5, 24), B(0xff4a3a), 0, 9 + i * 5, 0, jamG); r.rotation.x = Math.PI / 2; jamRings.push(r); }
+  const dish = mesh(new THREE.SphereGeometry(2, 12, 6, 0, Math.PI * 2, 0, 1), d, 0, 25, 0, jamG); dish.rotation.x = Math.PI;
+  mesh(new THREE.SphereGeometry(.4, 8, 6), B(0xff3b30), 0, 26, 0, jamG);
+  const lab = label('Antena robot', '#ff8a7a', 3.4); lab.position.y = 28.5; jamG.add(lab); }
+const jamCol = addCol(JAM.x, JAM.z, 2.7);
+let jamFall = -1;
+const jammer = makeStruct({ n: 'Núcleo de la antena', max: 420, pts: [JAM.clone().setY(4.6), JAM.clone().setY(3)], r: 1.8, flash: jamCore, flashC: 0xff3b30, on: () => cityG.visible,
+  die: silent => { jamCore.visible = false; jamRings.forEach(r => r.visible = false); jamFall = silent ? 3 : 0; if (silent) { jamG.rotation.x = 1.45; return; }
+    sfx.boom(); shake = 1.2; burst(_a.copy(JAM).setY(5), 0xff9a30, 50, 9, .3); for (let i = 0; i < 18; i++) puff(_a.copy(JAM).setY(rand(2, 20)), 0x333333, rand(.8, 1.8), new V3(rand(-1, 1), rand(1, 3), rand(-1, 1)), 4, 3, 0, .6); toast('¡La antena robot se derrumba!'); } });
+// Drones vigilando la ciudad
+const cityDrones = [0, 1].map(i => { const s = makeSaucer(); s.scale.setScalar(.6); s.visible = true; cityG.add(s); return { s, ph: i * 3, r: 50 + i * 25 }; });
+// Gata de la abuela Rosa
+const cat = new THREE.Group(); cat.position.copy(CATP); cityG.add(cat);
+{ const m = M(0xd8823a); mesh(new THREE.BoxGeometry(.25, .25, .5), m, 0, .3, 0, cat); mesh(new THREE.BoxGeometry(.22, .2, .2), m, 0, .45, .3, cat); for (const s of [-1, 1]) { mesh(new THREE.ConeGeometry(.05, .1, 4), m, s * .07, .6, .3, cat); mesh(new THREE.SphereGeometry(.025, 5, 4), B(0x9aff6a), s * .05, .48, .41, cat); }
+  for (const [x, z] of [[-.08, .15], [.08, .15], [-.08, -.15], [.08, -.15]]) mesh(new THREE.BoxGeometry(.06, .2, .06), m, x, .1, z, cat); mesh(new THREE.BoxGeometry(.05, .05, .4), m, 0, .45, -.38, cat).rotation.x = -.8;
+  const t = label('Michi', '#ffd7b8', 1.6); t.position.y = 1.1; cat.add(t); }
+// Gente de la ciudad: quedan pocos
+const vega = makeNPC('Capitana Vega', 0x55603a, 0x3a3f2a, 0x2a1a10, { g: 'f', skin: 0xc68f68, pony: true, sleeves: true });
+const ruiz = makeNPC('Sargento Ruiz', 0x2a3a5a, 0x1e2634, 0x1a1a1a, { g: 'm', skin: 0xb07a54, stubble: 0x4a3a30, sleeves: true });
+const rosa = makeNPC('Abuela Rosa', 0x8a5a7a, 0x3a3440, 0xe8e6e0, { g: 'f', skin: 0xe2b08e, sleeves: true, eye: 0x5a6a7a });
+const leo = makeNPC('Leo', 0x3a5a7a, 0x2a3a4a, 0x6a4a2a, { g: 'm', skin: 0xd9a27c, beard: true });
+const mia = makeNPC('Mía', 0xd86a8a, 0x3a3a5a, 0x3a2416, { g: 'f', skin: 0xe8b996, sc: .75 });
+const CITY_NPCS = [vega, ruiz, rosa, leo, mia];
+CITY_NPCS.forEach(n => { n.visible = false; npcs.push(n); npcCol.push(addCol(0, 0, .45)); });
+const heliCol = addCol(CRASH.x, CRASH.z, 2.6); heliCol.on = false;
+ints.push({ pos: METRO.clone().setY(2).setX(METRO.x - 6).setZ(METRO.z + 6), r: 3.4, on: () => cityG.visible && reached('c3ruiz') && isNight() && !at('c3dock'), label: () => 'Dormir en el refugio hasta el amanecer', act: sleep });
+ints.push({ pos: BOAT.clone().setY(2).setX(DOCK.x + 4.5), r: 7, on: () => at('c3sail'), label: () => 'Subir al Gaviota', act: () => { flags.sailed = true; } });
+ints.push({ pos: CATP.clone().setY(1.5), r: 2.6, on: () => cat.visible && cityG.visible && sq('michi').st === 'active', label: () => 'Rescatar a Michi', act: () => { cat.visible = false; flags.cat = true; sq('michi').st = 'ret'; sfx.pick(); tone(900, .15, 'triangle', .08, 1400); toast('¡Miau! Michi está a salvo. Llévasela a la abuela Rosa.'); hudDirty = true; } });
+// Cajas para saquear
+const loots = [];
+const LOOTN = { super: 'Abrir caja de víveres', fuel: 'Cargar bidón de combustible', med: 'Tomar el botiquín', box: 'Revisar caja', armory: 'Abrir la armería' };
+function lootBox(x, z, kind, on) {
+  const g = new THREE.Group(); g.position.set(x, 1, z); g.rotation.y = sr(0, 3); cityG.add(g);
+  if (kind === 'fuel') { mesh(new THREE.BoxGeometry(.5, .7, .35), M(0xc0392b), 0, .35, 0, g); mesh(new THREE.CylinderGeometry(.06, .06, .15, 6), M(0x222222), .12, .75, 0, g); }
+  else if (kind === 'med') { mesh(new THREE.BoxGeometry(1.6, 1, .8), M(0x6a5a4a), 0, .5, 0, g); mesh(new THREE.BoxGeometry(.7, .45, .45), M(0xf2f2ee), 0, 1.23, 0, g); mesh(new THREE.BoxGeometry(.4, .12, .46), B(0x2ad06a), 0, 1.25, 0, g); mesh(new THREE.BoxGeometry(.12, .4, .46), B(0x2ad06a), 0, 1.25, 0, g); }
+  else if (kind === 'armory') { mesh(new THREE.BoxGeometry(1.4, 2.2, .7), M(0x3a4a5a), 0, 1.1, 0, g); mesh(new THREE.BoxGeometry(.2, .2, .1), B(0xffd060), .4, 1.2, .36, g); }
+  else { mesh(new THREE.BoxGeometry(.9, .6, .7), M(kind === 'super' ? 0xb8925a : 0x5a6a4a), 0, .3, 0, g); mesh(new THREE.BoxGeometry(.92, .08, .72), M(0x8a6a3a), 0, .56, 0, g); }
+  const L = { g, kind, taken: false, pos: new V3(x, 1.6, z), on: on || (() => true) }; loots.push(L);
+  ints.push({ pos: L.pos, r: 2.8, on: () => !L.taken && cityG.visible && L.on(), label: () => LOOTN[kind], act: () => openLoot(L) });
+  return L;
+}
+function openLoot(L) {
+  L.taken = true; L.g.visible = false; sfx.pick();
+  if (L.kind === 'super') { stats.cans = (stats.cans || 0) + 1; give('ration', 1); if (Math.random() < .5) give('berries', 2); toast(`Caja de víveres (${Math.min(stats.cans, 4)}/4)`); }
+  else if (L.kind === 'fuel') give('fuel', 1);
+  else if (L.kind === 'med') give('medkit', 1);
+  else if (L.kind === 'armory') { give('emp', 2); give('arrow', 20); sideDone('armory'); }
+  else { const r = Math.random(); if (r < .3) give('bandage', 1); else if (r < .55) give('ration', 1); else if (r < .75) give('scrap', 2); else if (r < .9) give('arrow', 6); else give('cooked', 1); }
+  hudDirty = true;
+}
+lootBox(PHARM.x, PHARM.z - 2.6, 'med', () => reached('c3med') && !inv.medkit && !flags.vegaOk);
+for (const [dx, dz] of [[-6, -6], [-6, 6], [3, -5], [4, 6], [10, 0]]) lootBox(SUPER.x + dx, SUPER.z + dz, 'super');
+for (const [dx, dz] of [[-4, -2], [5, 2], [-2, 6]]) lootBox(GAS.x + dx, GAS.z + dz, 'fuel', () => reached('c3leo'));
+lootBox(POLICE.x + 4, POLICE.z - 3.5, 'armory', () => sq('armory').st === 'active');
+for (let i = 0; i < 12; i++) { const x = CITY.x + sr(-95, 95), z = CITY.z + sr(-95, 90); if (boxHit(x, z, 1.5) || Math.hypot(x - METRO.x, z - METRO.z) < 15) continue; lootBox(x, z, 'box'); }
+
+const campLight = new THREE.PointLight(0xff8a3c, 0, 22, 1.4); campLight.position.copy(METRO).setY(3.5); scene.add(campLight);
 
 // ---------- Animales ----------
 const animals = [];
@@ -859,11 +1160,11 @@ document.addEventListener('pointerlockchange', () => {
   else if ((state === 'play' || state === 'ending') && !uiOpen && !noLock && !paused()) pauseGame();
 });
 const paused = () => $('pause').classList.contains('on');
-function pauseGame() { mouseDown = false; for (const k in keys) keys[k] = false; $('pause').classList.add('on'); $('restart').textContent = 'Reiniciar partida'; restartArm = false; if (document.exitPointerLock && locked) document.exitPointerLock(); }
+function pauseGame() { const sb = $('saveBtn'); if (sb) sb.textContent = 'Guardar partida'; mouseDown = false; for (const k in keys) keys[k] = false; $('pause').classList.add('on'); $('restart').textContent = 'Volver al menú'; restartArm = false; if (document.exitPointerLock && locked) document.exitPointerLock(); }
 function resumeGame() { $('pause').classList.remove('on'); lock(); }
 let restartArm = false;
 $('resume').addEventListener('click', resumeGame);
-$('restart').addEventListener('click', () => { if (!restartArm) { restartArm = true; $('restart').textContent = '¿Seguro? Se pierde el progreso · clic otra vez'; return; } location.reload(); });
+$('restart').addEventListener('click', () => { if (!restartArm) { restartArm = true; $('restart').textContent = '¿Seguro? Lo no guardado se pierde · clic otra vez'; return; } location.reload(); });
 addEventListener('mousemove', e => {
   if ((state !== 'play' && state !== 'ending') || uiOpen) return;
   if (locked || (noLock && e.buttons)) { P.yaw -= e.movementX * .0023; P.pitch = clamp(P.pitch - e.movementY * .0023, -1.45, 1.45); }
@@ -922,7 +1223,7 @@ function consume(id) {
   sfx.eat(); toast(`${it.t === 'med' ? 'Usaste' : 'Comiste'}: ${it.n}`); hudDirty = true;
 }
 function eatBest() { const f = ['stew', 'cooked', 'berries', 'tuna', 'mush', 'ration', 'meat'].find(k => inv[k] > 0); if (f) consume(f); else toast('No tienes comida. Busca bayas, hongos o caza.'); }
-const nearFire = () => fire.visible && fire.position.distanceTo(P.pos) < 5;
+const nearFire = () => (fire.visible && fire.position.distanceTo(P.pos) < 5) || (cityG.visible && campFire.position.distanceTo(P.pos) < 5);
 const RECIPES = [
   { id: 'fire', c: 'Campamento', n: 'Fogata', d: 'Calienta, cura, funde metal y ahuyenta a los robots.', need: { wood: 5, stone: 3 }, unlock: () => reached('fire'), done: () => fire.visible, make: placeFire },
   { id: 'shelter', c: 'Campamento', n: 'Refugio', d: 'Te protege de la tormenta. De noche puedes dormir en él hasta el amanecer.', need: { wood: 8, rope: 3 }, unlock: () => reached('night'), done: () => shelter.visible, make: placeShelter },
@@ -949,11 +1250,7 @@ function craft(id) {
   for (const k in r.need) inv[k] -= r.need[k]; r.make(); sfx.craft(); toast(`Fabricaste: ${r.n}`); hudDirty = true;
 }
 function frontSpot(d) { let fx = P.pos.x - Math.sin(P.yaw) * d, fz = P.pos.z - Math.cos(P.yaw) * d; if (P.cave && !caveInside(P.cave, fx, fz, 1)) { fx = P.pos.x; fz = P.pos.z; } return [fx, fz]; }
-function placeFire() {
-  const [fx, fz] = frontSpot(2.6);
-  fire.position.set(fx, baseH(fx, fz), fz); fire.visible = true; fireCol.x = fx; fireCol.z = fz; fireCol.on = true; flags.fire = true;
-  fireLight.position.set(fx, fire.position.y + 1.5, fz);
-}
+function placeFire() { const [fx, fz] = frontSpot(2.6); placeFireAt(fx, fz); flags.fire = true; }
 const fireCol = addCol(0, 0, .8); fireCol.on = false;
 // Refugio: techo de hojas para la tormenta y para dormir
 const shelter = new THREE.Group(); shelter.visible = false; scene.add(shelter);
@@ -975,6 +1272,7 @@ function useEMP() {
   if (!inv.emp) { toast(reached('radio') ? 'No tienes pulsos EMP (fabrícalos con C)' : 'No tienes pulsos EMP'); return; }
   inv.emp--; hudDirty = true; empT = 0; empRing.position.set(P.pos.x, P.pos.y + 1, P.pos.z); sfx.boom(); tone(1800, .6, 'sawtooth', .06, 200); flags.empUsed = true;
   let n = 0; for (const a of aliens) if (!a.dead && a.g.position.distanceTo(P.pos) < 14) { hitAlien(a, a.boss ? 160 : 999); n++; }
+  for (const st of structs) if (!st.dead && st.on() && st.pts[0].distanceTo(P.pos) < 16) { hitStruct(st, 90, WEAP.hand); n++; }
   toast(n ? `¡Pulso EMP! ${n} robots fritos` : 'Pulso EMP… no había robots cerca');
 }
 // Flechas
@@ -989,6 +1287,7 @@ function arrowHit(p) {
   for (const a of aliens) if (!a.dead && near(_tmp.copy(a.g.position).setY(a.g.position.y + 1.3 * a.sc), .95 * a.sc)) return ['alien', a];
   for (const a of animals) if (!a.dead && !a.fly && near(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr + .25)) return ['animal', a];
   for (const w of tribals) if (w.st === 'hostile' && near(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6)) return ['tribal', w];
+  for (const st of structs) if (!st.dead && st.on()) for (const q of st.pts) if (near(q, st.r + .2)) return ['struct', st];
   for (const e of eggs) if (!e.dead && nest.visible) { e.m.getWorldPosition(_tmp); if (near(_tmp, 1)) return ['egg', e]; }
   for (const k in GEN) { const G = GEN[k]; if (!G.dead && (near(_tmp.copy(G.pos).setY(G.pos.y + 1.5), 1.7) || near(_tmp.copy(G.pos).setY(G.pos.y + 4.5), 1.5))) return ['gen', G]; }
   return null;
@@ -1027,6 +1326,7 @@ function aimTarget(reach) {
   for (const a of animals) if (!a.dead && !a.fly && a.g.visible) test(_tmp.copy(a.g.position).setY(a.g.position.y + a.h), a.rr, 'animal', a);
   for (const t of trees) if (t.fall < 0 && Math.abs(t.x - eye.x) < 6 && Math.abs(t.z - eye.z) < 6) test(_tmp.set(t.x, t.g.position.y + 1.3, t.z), .75, 'tree', t);
   for (const w of tribals) if (w.st === 'hostile' && w.g.visible) test(_tmp.copy(w.g.position).setY(w.g.position.y + 1.1), .6, 'tribal', w);
+  for (const st of structs) if (!st.dead && st.on()) for (const p of st.pts) test(p, st.r, 'struct', st);
   if (P.cave) { for (const o of ores) if (o.cv === P.cave && o.chunks.visible) test(o.pos, 1.15, 'ore', o); for (const b of blocks) if (b.on && b.cv === P.cave) for (const p of b.pts) test(p, 1.5, 'block', b); }
   return best;
 }
@@ -1042,6 +1342,7 @@ function applyHit(kind, o, dmg, w = WEAP.bow) {
   if (tg.kind === 'alien') hitAlien(tg.o, dmg);
   else if (tg.kind === 'animal') hitAnimal(tg.o, dmg);
   else if (tg.kind === 'tribal') hitTribal(tg.o, dmg);
+  else if (tg.kind === 'struct') hitStruct(tg.o, dmg, w);
   else if (tg.kind === 'ore') {
     const o = tg.o, O = ORE[o.kind]; if (!w.mine) { toast('Necesitas un pico para picar minerales (C)'); return; } if (w.mine < O.lvl) { toast('El cristal solo se rompe con un pico de hierro'); return; }
     o.hp--; tone(900, .06, 'square', .05, 500); noise(.1, .2, 2500); burst(_tmp.copy(o.pos), O.c === 0x1c1c1e ? 0x555555 : O.c, 7, 2.5, .08); shake = .08;
@@ -1068,7 +1369,7 @@ const RADIO = new V3(C.x + 1.5, H(C.x, C.z) + 1, C.z + 2.6);
 ints.push({ pos: RADIO, r: 3.6, on: () => reached('radio') && !flags.radio, label: () => inv.part >= 3 && inv.crystal >= 1 ? 'Reparar la radio' : inv.part < 3 ? `Radio dañada (faltan ${3 - inv.part} piezas)` : 'Radio: falta 1 cristal azul para la energía', act: () => {
   if (inv.part < 3 || inv.crystal < 1) { toast('Necesitas las 3 piezas de radio y 1 cristal azul'); return; }
   inv.part -= 3; inv.crystal--; sfx.radio(); flags.radio = true; hudDirty = true;
-  say([['Radio', '…*estática*… Aquí Halcón‑2, patrulla costera. ¿Hay alguien en la isla?'], ['Lucía', '¡Sí! ¡Somos supervivientes de la Esperanza‑7! Somos cuatro, con un niño.'], ['Radio', 'Los vemos en el radar. Pero cuidado: hay un ejército de robots en la isla. Cuando enciendan la señal, irán todos por ustedes.'], ['Radio', 'Si tienen cristal azul, armen un pulso EMP. Después enciendan una baliza en la colina del bosque.'], ['Tomás', 'Cristal, cobre y chatarra de robot para el EMP. Y mucha madera para la baliza. Manos a la obra.']]);
+  say([['Radio', '…*estática*… Aquí Halcón‑2, patrulla costera. ¿Hay alguien en la isla?'], ['Lucía', '¡Sí! ¡Somos supervivientes de la Esperanza‑7! Somos cuatro, con un niño.'], ['Radio', 'Los vemos en el radar. Pero cuidado: hay un ejército de robots en la isla. Cuando enciendan la señal, irán todos por ustedes.'], ['Radio', 'Si tienen cristal azul, armen un pulso EMP. Lo van a necesitar.'], ['Radio', 'Después enciendan una baliza en la colina del bosque y los iremos a buscar.'], ['Tomás', 'Cristal, cobre y chatarra de robot para el EMP. Y mucha madera para la baliza. Manos a la obra.']]);
 } });
 const shelterInt = { pos: new V3(0, -99, 0), r: 3.6, on: () => shelter.visible && isNight() && !at('night') && !at('rescue') && !at('storm') && !storm.on, label: () => 'Dormir hasta el amanecer', act: sleep };
 ints.push(shelterInt);
@@ -1087,11 +1388,11 @@ ints.push({ pos: labCrate.position.clone().setY(labCrate.position.y + .5), r: 3,
 let dlg = null;
 function say(lines, choice, cb) { dlg = { lines, i: 0, choice, cb }; showDlg(); }
 function showDlg() {
-  const [w, t] = dlg.lines[dlg.i]; $('dW').textContent = w; $('dT').textContent = t; $('dlg').classList.add('on');
+  const [w, t] = dlg.lines[dlg.i]; $('dW').textContent = w; $('dT').textContent = t; $('dlg').classList.add('on'); voice.say(w, t);
   $('dH').innerHTML = dlg.i === dlg.lines.length - 1 && dlg.choice ? '<kbd>E</kbd> aceptar misión · <kbd>Q</kbd> ahora no' : '<kbd>E</kbd> o clic para continuar';
 }
-function dlgNext() { if (!dlg) return; if (dlg.i < dlg.lines.length - 1) { dlg.i++; showDlg(); return; } const d = dlg; dlg = null; $('dlg').classList.remove('on'); if (d.choice) d.choice.yes(); if (d.cb) d.cb(); }
-function dlgNo() { if (!dlg || !dlg.choice || dlg.i < dlg.lines.length - 1) return; dlg = null; $('dlg').classList.remove('on'); toast('Puedes volver cuando quieras.'); }
+function dlgNext() { if (!dlg) return; if (dlg.i < dlg.lines.length - 1) { dlg.i++; showDlg(); return; } const d = dlg; dlg = null; voice.stop(); $('dlg').classList.remove('on'); if (d.choice) d.choice.yes(); if (d.cb) d.cb(); }
+function dlgNo() { if (!dlg || !dlg.choice || dlg.i < dlg.lines.length - 1) return; dlg = null; voice.stop(); $('dlg').classList.remove('on'); toast('Puedes volver cuando quieras.'); }
 
 // ---------- Misiones principales ----------
 let mi = 0, killBase = 0, rescueT = 0, stormT = 0;
@@ -1127,8 +1428,25 @@ const MQ = [
   { id: 'partN', t: 'Entra a la Mina Helada', d: 'Rompe la pared de hielo con el pico de hierro y recupera la última pieza. Pica también cristal azul.', tg: () => { const cv = caves.montanas; return P.cave !== cv ? cv.ent : cv.wall.on ? cv.wall.pts[1] : PARTS.montanas; }, ok: () => flags.part_montanas },
   { id: 'radio', t: 'Repara la radio', d: 'Está en la cabina de la lanzadera. Necesita las 3 piezas y 1 cristal azul para la energía.', p: () => `${inv.part}/3 piezas · ${Math.min(inv.crystal, 1)}/1 cristal`, tg: () => P.cave ? P.cave.exitP : RADIO, ok: () => flags.radio },
   { id: 'emp', t: 'Fabrica un pulso EMP', d: 'Un arma contra el ejército robot: 1 cristal, 2 cobre y 2 chatarra (C). Se usa con G.', p: () => `${Math.min(inv.crystal, 1)}/1 cristal · ${Math.min(inv.copper, 2)}/2 cobre · ${Math.min(inv.scrap, 2)}/2 chatarra`, ok: () => flags.empMade },
+  { id: 'tower', t: 'Derriba la torre antiaérea', d: 'Una torre robot dispara a todo lo que vuela. Está al sur del campamento: rompe el núcleo rojo de su base.', p: () => structP(towerS), tg: () => TOWER, ok: () => towerS.dead },
   { id: 'beacon', t: 'Enciende la baliza en la colina', d: 'Necesitas 10 madera y 6 piedra.', p: () => `${Math.min(inv.wood, 10)}/10 madera · ${Math.min(inv.stone, 6)}/6 piedra`, tg: () => BEACON, ok: () => flags.beacon },
-  { id: 'rescue', t: 'Resiste hasta el rescate', d: 'Defiende la baliza con los guerreros de la Marea. Usa el EMP (G) si te rodean.', p: () => `${Math.ceil(Math.max(rescueT, 0))} s`, tg: () => BEACON, ok: () => rescueT <= 0 && flags.rescueStarted }
+  { id: 'rescue', t: 'Resiste hasta el rescate', d: 'Defiende la baliza con los guerreros de la Marea. Usa el EMP (G) si te rodean.', p: () => `${Math.ceil(Math.max(rescueT, 0))} s`, tg: () => BEACON, ok: () => rescueT <= 0 && flags.rescueStarted },
+  { id: 'c3wake', t: 'Sal de entre los restos', d: 'El helicóptero cayó en plena ciudad. Busca a Lucía.', tg: () => lucia.position, ok: () => flags.c3talk },
+  { id: 'c3med', t: 'Medicinas para la capitana', d: 'Vega está herida. Busca un botiquín en la farmacia de la cruz verde.', tg: () => inv.medkit ? vega.position : PHARM, ok: () => inv.medkit > 0 || flags.vegaOk },
+  { id: 'c3vega', t: 'Cura a la capitana Vega', d: 'Lleva el botiquín a la capitana.', tg: () => vega.position, ok: () => flags.vegaOk },
+  { id: 'c3metro', t: 'Llega al refugio del metro', d: 'Vega vio humo y una bandera en la estación de metro, al este de la avenida.', tg: () => METRO, ok: () => flags.metroSeen },
+  { id: 'c3ruiz', t: 'Habla con el sargento Ruiz', d: 'Él cuida a los pocos que quedan en la ciudad.', tg: () => ruiz.position, ok: () => flags.talkRuiz },
+  { id: 'c3food', t: 'Saquea el supermercado', d: 'En el refugio no queda comida. Abre las cajas del supermercado del oeste.', p: () => `${Math.min(stats.cans || 0, 4)}/4 cajas`, tg: () => nearestLoot('super') || SUPER, ok: () => (stats.cans || 0) >= 4 },
+  { id: 'c3patrol', t: '¡Patrulla en la avenida!', d: 'Una patrulla robot marcha hacia el refugio. Destrúyela antes de que llegue.', p: () => `${Math.min(stats.patK || 0, 6)}/6 robots`, tg: () => { const a = aliens.find(a => a.pat && !a.dead); return a ? a.g.position : METRO; }, ok: () => (stats.patK || 0) >= 6 },
+  { id: 'c3leo', t: 'Busca al mecánico del puerto', d: 'Leo arregla un barco en el muelle, al sur de la ciudad.', tg: () => leo.position, ok: () => flags.talkLeo },
+  { id: 'c3fuel', t: 'Bidones de la gasolinera', d: 'El barco necesita combustible. Hay bidones en la gasolinera del puerto, al oeste. Está vigilada.', p: () => `${Math.min(inv.fuel, 3)}/3 bidones`, tg: () => nearestLoot('fuel') || GAS, ok: () => inv.fuel >= 3 },
+  { id: 'c3bat', t: 'Baterías de los autos', d: 'Saca 2 baterías de los autos abandonados marcados en amarillo.', p: () => `${Math.min(inv.battery, 2)}/2 baterías`, tg: () => nearestCar(), ok: () => inv.battery >= 2 },
+  { id: 'c3mia', t: '¡Alguien pide ayuda!', d: 'Se oyen gritos en el edificio derrumbado del este. Rompe los escombros y habla con quien esté atrapado.', p: () => miaS.dead ? '' : structP(miaS), tg: () => mia.position, ok: () => flags.miaSaved },
+  { id: 'c3boat', t: 'Lleva todo a Leo', d: 'Combustible y baterías para el barco Gaviota.', tg: () => leo.position, ok: () => flags.boatFixed },
+  { id: 'c3jam', t: 'Destruye la antena de la plaza', d: 'La antena robot bloquea el motor y la radio del barco. Rompe su núcleo. La cuida un Centinela.', p: () => structP(jammer), tg: () => JAM, ok: () => jammer.dead },
+  { id: 'c3gather', t: 'Reúne a todos', d: 'Avisa al sargento Ruiz en el refugio: es hora de ir al barco.', tg: () => ruiz.position, ok: () => flags.gathered },
+  { id: 'c3dock', t: '¡Defiende el muelle!', d: 'Leo calienta el motor. Aguanta mientras todos suben al barco.', p: () => `${Math.ceil(Math.max(dockT, 0))} s`, tg: () => DOCK, ok: () => flags.dockStarted && dockT <= 0 },
+  { id: 'c3sail', t: 'Sube al barco', d: '¡Todos a bordo! Es hora de irse.', tg: () => CL(4.5, 116, 1), ok: () => flags.sailed }
 ];
 const MIDX = {}; MQ.forEach((q, i) => MIDX[q.id] = i);
 const at = id => mi === MIDX[id], reached = id => mi >= MIDX[id];
@@ -1153,11 +1471,30 @@ const MSTART = {
   ironpick: () => say([['Kai (radio)', 'Vi a los robots meter la última pieza en la Mina Helada, en los Picos del norte. Detrás de una pared de hielo.'], ['Tomás', 'Un pico de piedra no la va a romper. Funde 2 lingotes y fabrica un pico de hierro.']]),
   partN: () => toast('La Mina Helada está en los Picos (mira el mapa)'),
   beacon: () => { ring.visible = true; },
-  rescue: () => cineRescue()
+  rescue: () => cineRescue(),
+  tower: () => cineTower(),
+  c3wake: () => startEnding(),
+  c3med: () => toast('La farmacia está marcada en el mapa (M)'),
+  c3vega: () => toast('Lleva el botiquín a la capitana Vega'),
+  c3patrol: () => cinePatrol(),
+  c3leo: () => say([['Ruiz', '¡Los detuviste! Eres más valiente que todo mi escuadrón junto.'], ['Ruiz', 'Ahora ve al muelle, al sur. Leo necesita ayuda con el barco.']]),
+  c3bat: () => toast('Los autos con baterías están marcados en amarillo'),
+  c3mia: () => toast('Se oyen gritos al este… ¡alguien pide ayuda!', true),
+  c3boat: () => toast('Vuelve con Leo al muelle'),
+  c3jam: () => cineJam(),
+  c3gather: () => say([['Leo (radio)', '¡El motor ruge! ¡La computadora volvió a funcionar! Trae a todos al muelle. ¡Rápido!']]),
+  c3dock: () => fadeJump(() => { P.pos.set(DOCK.x - 2, 1, DOCK.z - 6); P.yaw = 0; P.pitch = 0; cineDock(); }),
+  c3sail: () => { aliens.forEach(a => a.flee = .01); say([['Leo', '¡Motor listo! ¡Todos arriba! ¡Sube al barco!']]); }
 };
 function checkMain() {
   if (mi >= MQ.length || dlg) return;
-  if (MQ[mi].ok()) { toast('Completado: ' + MQ[mi].t); if (MQ[mi].id === 'storm') endStorm(); sfx.done(); mi++; const q = MQ[mi]; if (q && MSTART[q.id]) MSTART[q.id](); if (mi >= MQ.length) startEnding(); unlockSides(); hudDirty = true; }
+  if (MQ[mi].ok()) {
+    toast('Completado: ' + MQ[mi].t); if (MQ[mi].id === 'storm') endStorm(); sfx.done(); mi++; pendingSave = true; saveT = 0;
+    const q = MQ[mi], ch = q && CHAPTERS.find(c => c.id === q.id && c.n === 2);
+    if (ch) { showChapter(ch); setTimeout(() => { if (MQ[mi] === q && MSTART[q.id]) MSTART[q.id](); }, 4300); }
+    else if (q && MSTART[q.id]) MSTART[q.id]();
+    if (mi >= MQ.length) cineFinal(); unlockSides(); hudDirty = true;
+  }
 }
 
 // ---------- Misiones opcionales ----------
@@ -1188,9 +1525,16 @@ const SQ = [
     tg: q => q.st === 'active' ? taro.position : yara.position },
   { id: 'miner', n: 'El minero del desierto', npc: bruno, st: 'hidden', unlock: () => unlocked.desierto, reward: 'Casco de minero',
     desc: q => q.st === 'avail' ? 'Alguien acampa junto a la Mina del Desierto.' : `Lleva a Bruno 5 cobre y 2 oro (${Math.min(inv.copper, 5)}/5 · ${Math.min(inv.gold, 2)}/2). Están en las cuevas.`,
-    tg: q => q.st === 'active' && !(inv.copper >= 5 && inv.gold >= 2) ? (P.cave ? oreTg(P.cave, ['copper', 'gold']) || P.cave.exitP : caves.desierto.ent) : bruno.position }
+    tg: q => q.st === 'active' && !(inv.copper >= 5 && inv.gold >= 2) ? (P.cave ? oreTg(P.cave, ['copper', 'gold']) || P.cave.exitP : caves.desierto.ent) : bruno.position },
+  { id: 'michi', n: 'La gata de Rosa', npc: rosa, st: 'hidden', unlock: () => cityG.visible && reached('c3food'), reward: '3 raciones y 2 vendas',
+    desc: q => q.st === 'avail' ? 'La abuela Rosa, en el refugio, quiere pedirte algo.' : q.st === 'ret' ? 'Lleva a Michi con la abuela Rosa.' : 'Busca a Michi, una gata naranja, entre los autos de la calle del noroeste.',
+    tg: q => q.st === 'active' ? CATP : rosa.position },
+  { id: 'armory', n: 'La armería', npc: ruiz, st: 'hidden', unlock: () => cityG.visible && reached('c3leo'), reward: '2 pulsos EMP y 20 flechas',
+    desc: q => q.st === 'avail' ? 'El sargento Ruiz tiene un encargo para ti.' : 'Abre la armería de la comisaría, al norte de la ciudad. Está vigilada.',
+    tg: q => q.st === 'active' ? POLICE : ruiz.position }
 ];
 const sq = id => SQ.find(q => q.id === id);
+const here = q => (q.id === 'michi' || q.id === 'armory') === cityG.visible;
 let track = 'main', boss = null, capsFall = -1;
 function nearest(list) { let b = null, bd = 1e9; for (const p of list) { const d = p.distanceTo(P.pos); if (d < bd) { bd = d; b = p; } } return b; }
 function unlockSides() {
@@ -1208,9 +1552,10 @@ function sideDone(id) { const q = sq(id); if (q.st === 'done') return; q.st = 'd
 const accept = (q, n) => ({ yes: () => { q.st = 'active'; track = q.id; toast('Misión aceptada: ' + q.n); n.userData.ex.visible = false; hudDirty = true; } });
 
 function talk(n) {
+  if (talkCity(n)) return;
   if (n === lucia) {
     if (at('talk')) return say([['Lucía', '¡Despertaste! Pensé que no lo lograrías… La Esperanza‑7 quedó destrozada.'], ['Lucía', 'Estamos en una isla enorme, lejos de la costa. Tomás se fue a buscar ayuda hace un rato.'], ['Lucía', 'El kit de supervivencia salió volando con el impacto. Debería estar al oeste, entre los árboles. Lo marqué en tu mapa.'], ['Lucía', 'Y esa nave de las máquinas en el cielo… nos vigila. Tenemos que prepararnos antes de que anochezca.']], null, () => { flags.talk0 = true; });
-    const tips = { pick: 'Necesitamos cuerda: junta fibra del pasto alto y trénzala (C).', mine: 'La cueva está al noroeste. Adentro está oscuro: enciende la linterna con L.', ingot: 'Pon el hierro junto a la fogata. Cada lingote: 2 hierro y 1 carbón.', nico: '¡Por favor, encuentra a Nico! Sigue las huellas al este, pasando la valla rota.', trial: '¿Guerreros? Ten cuidado… no queremos lastimar a nadie.', chief: 'Si son de la isla, quizá sepan cómo vencer a las máquinas.', raid: '¡Ayúdalos! Si caen ellos, caemos todos.', shelter: '¡Un refugio! 8 madera y 3 cuerda. ¡Rápido!', storm: 'No salgas de abajo del techo hasta que pase.', ambush: '¡Pelea!', ironpick: 'Para el pico de hierro: 2 lingotes, 2 madera y 1 cuerda.', partN: 'En la Mina Helada hace frío. No te quites el abrigo.', emp: 'Un EMP necesita cristal, cobre de las cuevas y chatarra de robot.', kit: 'La caja naranja del kit está al oeste de la nave.', wood: 'Necesitamos madera. Mantén el clic con el hacha frente a un árbol.', gather: 'Las piedras están por el suelo y las bayas en los arbustos con frutos rojos.', fire: 'Con 5 de madera y 3 de piedra podemos hacer una fogata. Pulsa C.', spear: 'Esos robots evitan el fuego: les recalienta los circuitos. Fabrica una lanza.', night: 'Quédate cerca de la fogata si te hieren. El fuego te cura.', genE: 'Los generadores tienen mucha vida. Lleva la lanza y comida.', partS: 'En el desierto el hambre sube rápido. Llévate carne asada.', coat: 'Los jabalíes dan cuero. Necesitas tres para el abrigo.', partN: 'Arriba hace un frío mortal. No te quites el abrigo.', radio: '¡Trae las piezas a la cabina de la nave!', beacon: 'La colina está al noreste del bosque. Lleva mucha madera.', rescue: '¡Resiste! ¡Ya casi llegan!' };
+    const tips = { pick: 'Necesitamos cuerda: junta fibra del pasto alto y trénzala (C).', mine: 'La cueva está al noroeste. Adentro está oscuro: enciende la linterna con L.', ingot: 'Pon el hierro junto a la fogata. Cada lingote: 2 hierro y 1 carbón.', nico: '¡Por favor, encuentra a Nico! Sigue las huellas al este, pasando la valla rota.', trial: '¿Guerreros? Ten cuidado… no queremos lastimar a nadie.', chief: 'Si son de la isla, quizá sepan cómo vencer a las máquinas.', raid: '¡Ayúdalos! Si caen ellos, caemos todos.', shelter: '¡Un refugio! 8 madera y 3 cuerda. ¡Rápido!', storm: 'No salgas de abajo del techo hasta que pase.', ambush: '¡Pelea!', ironpick: 'Para el pico de hierro: 2 lingotes, 2 madera y 1 cuerda.', partN: 'En la Mina Helada hace frío. No te quites el abrigo.', emp: 'Un EMP necesita cristal, cobre de las cuevas y chatarra de robot.', kit: 'La caja naranja del kit está al oeste de la nave.', wood: 'Necesitamos madera. Mantén el clic con el hacha frente a un árbol.', gather: 'Las piedras están por el suelo y las bayas en los arbustos con frutos rojos.', fire: 'Con 5 de madera y 3 de piedra podemos hacer una fogata. Pulsa C.', spear: 'Esos robots evitan el fuego: les recalienta los circuitos. Fabrica una lanza.', night: 'Quédate cerca de la fogata si te hieren. El fuego te cura.', genE: 'Los generadores tienen mucha vida. Lleva la lanza y comida.', partS: 'En el desierto el hambre sube rápido. Llévate carne asada.', coat: 'Los jabalíes dan cuero. Necesitas tres para el abrigo.', partN: 'Arriba hace un frío mortal. No te quites el abrigo.', radio: '¡Trae las piezas a la cabina de la nave!', tower: 'La torre está al sur del campamento. Golpea el núcleo rojo de la base.', beacon: 'La colina está al noreste del bosque. Lleva mucha madera.', rescue: '¡Resiste! ¡Ya casi llegan!' };
     return say([['Lucía', tips[MQ[mi] && MQ[mi].id] || 'Aquí estaré, cuidando el campamento.']]);
   }
   if (n === tomas) {
@@ -1230,7 +1575,7 @@ function talk(n) {
   }
   if (n === tukan) {
     const q = sq('alpha');
-    if (q.st === 'avail') return say([['Tukan', 'Extranjero. Un lobo enorme, el alfa, mató a dos de nuestros perros y ataca a los cazadores en el bosque.'], ['Tukan', 'Vive al oeste de tu campamento. Tráeme su derrota y te daré su colmillo.']], { yes: () => { accept(q, n).yes(); if (!alphaWolf || alphaWolf.dead) { alphaWolf = makeAnimal('wolf', ALPHA.x, ALPHA.z); Object.assign(alphaWolf, { hp: 120, dmg: 13, agg: 24, night: false, n: 'Lobo alfa', alpha: true, run: 8.6, rr: 1.1, h: 1.1 }); alphaWolf.g.scale.setScalar(1.6); const t = label('Lobo alfa', '#ffb347', 2.6); t.position.y = 1.6; alphaWolf.g.add(t); } } });
+    if (q.st === 'avail') return say([['Tukan', 'Extranjero. Un lobo enorme, el alfa, mató a dos de nuestros perros y ataca a los cazadores en el bosque.'], ['Tukan', 'Vive al oeste de tu campamento. Tráeme su derrota y te daré su colmillo.']], { yes: () => { accept(q, n).yes(); spawnAlpha(); } });
     if (q.st === 'ret') return say([['Tukan', 'El alfa cayó… Toma su colmillo: tus golpes tendrán su fuerza. Y estos cueros.']], null, () => { give('fang', 1); give('hide', 4); sideDone('alpha'); });
     if (q.st === 'active') return say([['Tukan', 'El alfa caza al oeste del bosque. Es grande y rápido: lleva lanza o arco.']]);
     return say([['Tukan', 'Los ciervos y los osos también dan cuero. El oso es peligroso: no lo enfrentes sin armadura.']]);
@@ -1340,14 +1685,14 @@ function updStorm(dt) {
 // ---------- Cinemáticas durante el juego ----------
 let cineQ = null, lastDrum = -1;
 const _cl = new V3(), CV = (x, y, z) => new V3(x, y, z);
-function playCine(shots, done) {
-  cineQ = { shots, i: -1, t: 0, done }; state = 'cine'; mouseDown = false; for (const k in keys) keys[k] = false;
+function playCine(shots, done, mood) {
+  cineQ = { shots, i: -1, t: 0, done, mood }; state = 'cine'; mouseDown = false; for (const k in keys) keys[k] = false;
   if (dlg) { dlg = null; $('dlg').classList.remove('on'); }
   $('cine').classList.add('on'); $('hud').classList.remove('on'); held.visible = false; nextShot();
 }
 function nextShot() {
   const q = cineQ; q.i++; q.t = 0; const sh = q.shots[q.i]; if (!sh) { endCine(); return; }
-  $('subs').textContent = sh.sub || ''; if (sh.on && !sh.ran) { sh.ran = true; sh.on(); }
+  $('subs').textContent = sh.sub || ''; if (sh.sub) sayLine(sh.sub); if (sh.on && !sh.ran) { sh.ran = true; sh.on(); }
   for (const k of ['from', 'to', 'lookA', 'lookB']) if (typeof sh[k] === 'function') sh[k] = sh[k]();
   if (!sh.to) sh.to = sh.from; if (!sh.lookB) sh.lookB = sh.lookA;
 }
@@ -1355,11 +1700,11 @@ function updCine(dt) {
   const q = cineQ; if (!q) return; const sh = q.shots[q.i]; q.t += dt; const k = smooth(0, 1, Math.min(1, q.t / sh.d));
   camera.position.lerpVectors(sh.from, sh.to, k); camera.lookAt(sh.follow ? sh.follow() : _cl.lerpVectors(sh.lookA, sh.lookB, k));
   if (sh.tick) sh.tick(q.t, dt);
-  if (q.t >= sh.d) nextShot();
+  if (q.t >= sh.d && !(voice.busy() && q.t < sh.d + 6)) nextShot();
 }
 function endCine(skip) {
   const q = cineQ; if (!q) return; cineQ = null;
-  if (skip) for (const sh of q.shots) if (sh.on && !sh.ran) { sh.ran = true; sh.on(); }
+  if (skip) { voice.stop(); for (const sh of q.shots) if (sh.on && !sh.ran) { sh.ran = true; sh.on(); } }
   $('cine').classList.remove('on'); $('subs').textContent = ''; $('hud').classList.add('on'); held.visible = true;
   state = 'play'; hudDirty = true; if (q.done) q.done();
   if (state === 'play' && !locked && !noLock) pauseGame();
@@ -1417,14 +1762,14 @@ function cineEnding() {
   playCine([
     { d: 4, from: CV(h.x + 12, h.y + 3, h.z + 10), to: CV(h.x + 8, h.y + 2, h.z + 7), lookA: h, sub: 'Lucía, Tomás, Nico y tú suben al helicóptero.' },
     { d: 5.5, from: CV(b.x - 10, b.y + 2.5, b.z + 12), to: CV(b.x - 13, b.y + 3, b.z + 15), follow: () => heli.position, tick: (t, dt) => { heli.position.y += dt * (3 + t); heli.position.x += dt * t * 3; }, sub: 'Abajo, los Hijos de la Marea levantan sus lanzas para despedirlos.' },
-    { d: 5, from: CV(b.x, b.y + 6, b.z), to: CV(b.x, b.y + 7, b.z + 2), follow: () => mother.position, sub: 'Pero la nave nodriza sigue en el cielo. Esto recién empieza…' }
-  ], win);
+    { d: 5, from: CV(b.x, b.y + 6, b.z), to: CV(b.x, b.y + 7, b.z + 2), follow: () => mother.position, sub: 'Rumbo al continente… donde la invasión empezó.' }
+  ], toCity);
 }
 
 // ---------- Día, clima y zonas ----------
 let hour = 7.5, nightFall = false, fogMul = 1, zoneTip = 0;
 const cDay = new THREE.Color(0x9cc3d5), cDusk = new THREE.Color(0xd9865a), cNight = new THREE.Color(0x0a1022), cSky = new THREE.Color();
-const ZFX = [{ fog: 1, tint: null }, { fog: .55, tint: 0x7f9a90 }, { fog: 1.05, tint: 0xe3c79a }, { fog: .32, tint: 0x9aa39a }, { fog: .75, tint: 0xdde6ee }];
+const ZFX = [{ fog: 1, tint: null }, { fog: .55, tint: 0x7f9a90 }, { fog: 1.05, tint: 0xe3c79a }, { fog: .32, tint: 0x9aa39a }, { fog: .75, tint: 0xdde6ee }, { fog: .6, tint: 0x8a8076 }];
 const _tint = new THREE.Color();
 const isNight = () => hour >= 19.5 || hour < 5.5;
 function updDay(dt) {
@@ -1446,18 +1791,19 @@ function updDay(dt) {
   else caveLight.intensity = 0;
 }
 function updWeather(dt) {
-  const z = P.zone, snow = z === 4, rain = (z === 1 || storm.k > .3) && !snow; weather.visible = (rain || snow) && state !== 'menu' && state !== 'intro' && !P.cave;
+  const z = P.zone, ash = cityG.visible, snow = z === 4 && !ash, rain = (z === 1 || storm.k > .3) && !snow && !ash; weather.visible = (rain || snow || ash) && state !== 'menu' && state !== 'intro' && !P.cave;
   if (!weather.visible) return;
-  weather.material.color.set(snow ? 0xffffff : 0x9fb3c8); weather.material.size = snow ? .16 : .07;
-  weather.material.opacity = .55 + storm.k * .35; const fall = snow ? 2.2 + storm.k * 6 : 26 + storm.k * 10, t = performance.now() / 1000;
+  weather.material.color.set(ash ? 0x8a8580 : snow ? 0xffffff : 0x9fb3c8); weather.material.size = ash ? .11 : snow ? .16 : .07;
+  weather.material.opacity = ash ? .6 : .55 + storm.k * .35; const fall = ash ? 1.3 : snow ? 2.2 + storm.k * 6 : 26 + storm.k * 10, t = performance.now() / 1000;
   for (let i = 0; i < WN; i++) {
-    let y = wPos[i * 3 + 1] - fall * dt; if (snow) wPos[i * 3] += Math.sin(t + i) * dt * .5;
+    let y = wPos[i * 3 + 1] - fall * dt; if (snow || ash) wPos[i * 3] += Math.sin(t + i) * dt * .5;
     if (y < -3) { y += 28; wPos[i * 3] = rand(-30, 30); wPos[i * 3 + 2] = rand(-30, 30); } wPos[i * 3 + 1] = y;
   }
   wGeo.attributes.position.needsUpdate = true; weather.position.set(camera.position.x, camera.position.y - 8, camera.position.z);
 }
 function climate(dt) {
   if (P.cave) { const cv = P.cave, cold = cv.def.ice && !(eq.body === 'coat' || eq.body === 'armor') && !nearFire(); if (cold) P.hp -= dt * .8; const html = `<b>${cv.n}</b><span class="${cold ? 'bad' : ''}">${cold ? 'Hielo: pierdes salud sin abrigo' : eq.acc === 'lamp' || eq.acc === 'helmet' ? 'Oscuro: tu luz te guía' : 'Oscuro: equipa la linterna (L)'}</span>`; if ($('zone').innerHTML !== html) $('zone').innerHTML = html; return; }
+  if (cityG.visible) { P.zone = 5; const html = `<b>Puerto Alba</b><span class="${isNight() ? 'bad' : ''}">${isNight() ? 'Noche: patrullan más robots' : 'Ciudad en ruinas: humo y patrullas'}</span>`; if ($('zone').innerHTML !== html) $('zone').innerHTML = html; return; }
   const z = zoneAt(P.pos.x, P.pos.z);
   if (z !== P.zone) { P.zone = z; if (state === 'play' && performance.now() - zoneTip > 1500) { zoneTip = performance.now(); toast(`${ZONES[z].n} · ${ZONES[z].clima}`); } hudDirty = true; }
   let st = '', bad = false;
@@ -1472,6 +1818,9 @@ function climate(dt) {
 
 // ---------- HUD ----------
 const ICON = {
+  medkit: '<rect x="5" y="9" width="20" height="15" rx="2" fill="#f2f2ee"/><rect x="13" y="11" width="4" height="11" fill="#2ad06a"/><rect x="9.5" y="14.5" width="11" height="4" fill="#2ad06a"/><rect x="11" y="6" width="8" height="4" rx="1" fill="#b9c2c7"/>',
+  fuel: '<rect x="7" y="8" width="16" height="19" rx="2" fill="#c0392b"/><rect x="17" y="4" width="4" height="5" fill="#333"/><rect x="10" y="12" width="10" height="2" fill="#e8a09a"/>',
+  battery: '<rect x="5" y="10" width="20" height="14" rx="2" fill="#2b2f36"/><rect x="8" y="7" width="4" height="3" fill="#c0392b"/><rect x="18" y="7" width="4" height="3" fill="#888"/><path d="M15 12l-3 6h3l-1 5 4-7h-3l1-4z" fill="#ffd060"/>',
   hand: '<path d="M8 22c0-6 3-12 7-12s7 4 7 8-2 6-6 6H11c-2 0-3-1-3-2z" fill="#e8b48a"/>',
   axe: '<path d="M14 4h3v23h-3z" fill="#9a6a3c"/><path d="M8 5h12v7H11c-2 0-3-2-3-4z" fill="#b9c2c7"/>',
   spear: '<path d="M6 26 22 8l2 2L8 28z" fill="#9a6a3c"/><path d="m20 6 7-3-3 7z" fill="#8c8c8c"/>',
@@ -1565,7 +1914,7 @@ function openUI(name, tab) {
   if (dlg) return; uiOpen = name; mouseDown = false; for (const k in keys) keys[k] = false; if (document.exitPointerLock) document.exitPointerLock();
   $('pause').classList.remove('on');
   if (name === 'pack') { packTab = tab || 'inv'; $('pack').classList.add('on'); renderPack(); }
-  else { $('map').classList.add('on'); mapCenter(); renderQlog(); requestAnimationFrame(drawMap); }
+  else { $('map').classList.add('on'); $('zall').textContent = cityG.visible ? 'Ciudad' : 'Isla'; mapCenter(); renderQlog(); requestAnimationFrame(drawMap); }
 }
 function closeUI() { $('pack').classList.remove('on'); $('map').classList.remove('on'); uiOpen = null; lock(); }
 
@@ -1594,8 +1943,8 @@ function buildMapFog() {
 }
 const MV = { x: 0, z: 0, zoom: 1 };
 const mapc = $('mapc');
-function mapScale() { return mapc.width / (MAPW * 2) * MV.zoom; }
-function clampView() { const lim = MAPW - MAPW / MV.zoom; MV.x = clamp(MV.x, -lim, lim); MV.z = clamp(MV.z, -lim, lim); }
+function mapScale() { return mapc.width / (mapReg().w * 2) * MV.zoom; }
+function clampView() { const R = mapReg(), lim = R.w - R.w / MV.zoom; MV.x = clamp(MV.x, R.x - lim, R.x + lim); MV.z = clamp(MV.z, R.z - lim, R.z + lim); }
 function s2w(px, py) { const s = mapScale(), S = mapc.width; return [(px - S / 2) / s + MV.x, (py - S / 2) / s + MV.z]; }
 function evPx(e) { const r = mapc.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * mapc.width, (e.clientY - r.top) / r.height * mapc.height]; }
 function mapZoom(f, px, py) {
@@ -1613,17 +1962,17 @@ mapc.addEventListener('pointermove', e => {
 mapc.addEventListener('pointerup', e => {
   if (!drag) return; const d = drag; drag = null; mapc.style.cursor = '';
   if (d.moved) return; if (route.length >= 15) { toast('Máximo 15 puntos de ruta'); return; }
-  const [x, z] = s2w(...evPx(e)); if (Math.abs(x) > MAPW || Math.abs(z) > MAPW) return; route.push({ x, z }); syncRoute(); drawMap(); renderQlog(); tone(700, .05, 'sine', .05);
+  const [x, z] = s2w(...evPx(e)), R = mapReg(); if (Math.abs(x - R.x) > R.w || Math.abs(z - R.z) > R.w) return; route.push({ x, z }); syncRoute(); drawMap(); renderQlog(); tone(700, .05, 'sine', .05);
 });
 mapc.addEventListener('contextmenu', e => { e.preventDefault(); route.pop(); syncRoute(); drawMap(); renderQlog(); });
 $('clr').addEventListener('click', () => { route.length = 0; syncRoute(); drawMap(); renderQlog(); });
 $('zin').addEventListener('click', () => mapZoom(1.35)); $('zout').addEventListener('click', () => mapZoom(1 / 1.35));
-$('zme').addEventListener('click', () => { mapCenter(); drawMap(); }); $('zall').addEventListener('click', () => { MV.zoom = 1; MV.x = MV.z = 0; drawMap(); });
+$('zme').addEventListener('click', () => { mapCenter(); drawMap(); }); $('zall').addEventListener('click', () => { const R = mapReg(); MV.zoom = 1; MV.x = R.x; MV.z = R.z; drawMap(); });
 const route = [], routeMarks = [];
 const gPill = new THREE.CylinderGeometry(.25, .25, 14, 6, 1, true), mPill = B(0x7fd8ff, { transparent: true, opacity: .35, depthWrite: false });
 function syncRoute() { routeMarks.forEach(m => scene.remove(m)); routeMarks.length = 0; for (const p of route) routeMarks.push(mesh(gPill, mPill, p.x, H(p.x, p.z) + 7, p.z, scene)); }
 function trackedTarget() {
-  if (track !== 'main') { const q = sq(track); if (q && ['active', 'avail', 'ret'].includes(q.st)) return { p: q.tg(q), side: true, n: q.n }; track = 'main'; }
+  if (track !== 'main') { const q = sq(track); if (q && ['active', 'avail', 'ret'].includes(q.st) && here(q)) return { p: q.tg(q), side: true, n: q.n }; track = 'main'; }
   const q = MQ[mi]; return q && q.tg ? { p: q.tg(), side: false, n: q.t } : null;
 }
 function drawMap() {
@@ -1633,21 +1982,23 @@ function drawMap() {
   if (mapFogDirty) buildMapFog();
   const x = mapc.getContext('2d'), s = mapScale(), f = S / 760, W = (wx, wz) => [(wx - MV.x) * s + S / 2, (wz - MV.z) * s + S / 2];
   x.fillStyle = '#123a48'; x.fillRect(0, 0, S, S);
-  if (P.cave) txt(`Estás en: ${P.cave.n}`, S / 2, S - 16 * f, '#ffe0b0', 16);
-  const [l, t] = W(-MAPW, -MAPW), sz = MAPW * 2 * s; x.imageSmoothingEnabled = MV.zoom < 3; x.drawImage(mapBase, l, t, sz, sz); x.imageSmoothingEnabled = true; x.drawImage(mapFog, l, t, sz, sz);
+  const R = mapReg(), [l, t] = W(R.x - R.w, R.z - R.w), sz = R.w * 2 * s; x.imageSmoothingEnabled = MV.zoom < 3; x.drawImage(R.img, l, t, sz, sz); x.imageSmoothingEnabled = true; if (!R.city) x.drawImage(mapFog, l, t, sz, sz);
   const txt = (tx, px, py, col = '#fff', size = 15) => { x.font = `700 ${size * f}px "Barlow Condensed",sans-serif`; x.textAlign = 'center'; x.lineWidth = 4 * f; x.strokeStyle = 'rgba(0,0,0,.75)'; x.strokeText(tx, px, py); x.fillStyle = col; x.fillText(tx, px, py); };
   const diamond = (px, py, col, sd = 9) => { x.save(); x.translate(px, py); x.rotate(Math.PI / 4); x.fillStyle = col; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.fillRect(-sd * f, -sd * f, sd * 2 * f, sd * 2 * f); x.strokeRect(-sd * f, -sd * f, sd * 2 * f, sd * 2 * f); x.restore(); };
+  if (!R.city) {
   // cuadrícula
   x.strokeStyle = 'rgba(255,255,255,.06)'; x.lineWidth = 1; for (let g = -175; g <= 175; g += 25) { const [a] = W(g, 0), [, b] = W(0, g); x.beginPath(); x.moveTo(a, 0); x.lineTo(a, S); x.moveTo(0, b); x.lineTo(S, b); x.stroke(); }
   // vallas
   for (const k in GEN) { const G = GEN[k]; if (G.dead) continue; const d = ZONES[G.zi].d; x.strokeStyle = '#ff3b30'; x.lineWidth = 3 * f; x.setLineDash([8 * f, 5 * f]); x.beginPath(); x.arc(...W(0, 0), CR * s, d - Math.PI / 4, d + Math.PI / 4); x.stroke(); x.setLineDash([]); }
   // nombres de zona
   for (let i = 0; i < 5; i++) { const Z = ZONES[i], open = unlocked[Z.id], [a, b] = i ? W(Math.cos(Z.d) * 122, Math.sin(Z.d) * 122) : W(-20, 50); txt(open ? Z.n : `${Z.n} · bloqueada`, a, b, open ? 'rgba(255,255,255,.85)' : '#c9a0a0', open ? 17 : 16); if (!open) txt('Destruye su generador para explorarla', a, b + 18 * f, '#9aa', 12); }
+  }
   // ruta
   if (route.length) {
     x.strokeStyle = '#7fd8ff'; x.lineWidth = 3 * f; x.setLineDash([10 * f, 7 * f]); x.beginPath(); x.moveTo(...W(P.pos.x, P.pos.z)); route.forEach(p => x.lineTo(...W(p.x, p.z))); x.stroke(); x.setLineDash([]);
     route.forEach((p, i) => { const [a, b] = W(p.x, p.z); x.fillStyle = '#0d1714'; x.strokeStyle = '#7fd8ff'; x.lineWidth = 3 * f; x.beginPath(); x.arc(a, b, 10 * f, 0, 7); x.fill(); x.stroke(); txt(String(i + 1), a, b + 5 * f, '#7fd8ff', 14); });
   }
+  if (!R.city) {
   // lugares
   const [sx, sz2] = W(shuttle.position.x, shuttle.position.z); x.fillStyle = '#e0762f'; x.fillRect(sx - 7 * f, sz2 - 4 * f, 14 * f, 8 * f); txt('Nave', sx, sz2 - 10 * f);
   if (fire.visible) { const [a, b] = W(fire.position.x, fire.position.z); x.fillStyle = '#ffb347'; x.beginPath(); x.arc(a, b, 6 * f, 0, 7); x.fill(); txt('Fogata', a, b + 20 * f, '#ffb347', 13); }
@@ -1655,18 +2006,25 @@ function drawMap() {
   const places = [[reached('nico'), VILLAGE.x, VILLAGE.z, 'Aldea de la Marea'], [shelter.visible, shelter.position.x, shelter.position.z, 'Refugio'], [ramon.visible, -58, -6, 'Cabaña'], [unlocked.selva, RUINS.x, RUINS.z, 'Ruinas'], [unlocked.desierto, DRONE.x, DRONE.z, 'Dron caído'], [unlocked.montanas, PEAK.x, PEAK.z, 'Cumbre'], [unlocked.pantano, LAB.x, LAB.z, 'Laboratorio'], [reached('beacon'), BEACON.x, BEACON.z, 'Colina']];
   for (const cv of caveList) { if (!unlocked[ZONES[cv.def.zone].id]) continue; const [a, b] = W(cv.ent.x, cv.ent.z); x.fillStyle = '#6a4a2a'; x.strokeStyle = '#000'; x.lineWidth = 2 * f; x.beginPath(); x.arc(a, b + 3 * f, 7 * f, Math.PI, 0); x.closePath(); x.fill(); x.stroke(); x.fillStyle = '#000'; x.fillRect(a - 2.5 * f, b - 1 * f, 5 * f, 4 * f); txt(cv.n, a, b + 20 * f, '#e8c89a', 12); }
   for (const [ok, px, pz, n] of places) if (ok) { const [a, b] = W(px, pz); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
-  for (const q of SQ) if (['avail', 'active', 'ret'].includes(q.st)) { const p = q.tg(q); if (!p) continue; const [a, b] = W(p.x, p.z); diamond(a, b, '#7fd8ff', 7); txt(q.n, a, b - 14 * f, '#7fd8ff', 14); }
+  } else {
+    for (const [p, n] of cityPlaces()) { const [a, b] = W(p.x, p.z); x.fillStyle = '#ddd'; x.beginPath(); x.arc(a, b, 3.5 * f, 0, 7); x.fill(); txt(n, a, b + 18 * f, '#ddd', 13); }
+    if (at('c3bat')) for (const c of cars) if (c.bat && !c.taken) { const [a, b] = W(c.pos.x, c.pos.z); x.fillStyle = '#ffd060'; x.beginPath(); x.arc(a, b, 5 * f, 0, 7); x.fill(); txt('Batería', a, b - 9 * f, '#ffd060', 12); }
+    txt('Puerto Alba', S / 2, 46 * f, '#fff', 20);
+  }
+  if (P.cave) txt(`Estás en: ${P.cave.n}`, S / 2, S - 16 * f, '#ffe0b0', 16);
+  for (const q of SQ) if (['avail', 'active', 'ret'].includes(q.st) && here(q)) { const p = q.tg(q); if (!p) continue; const [a, b] = W(p.x, p.z); diamond(a, b, '#7fd8ff', 7); txt(q.n, a, b - 14 * f, '#7fd8ff', 14); }
   const mq = MQ[mi]; if (mq && mq.tg) { const p = mq.tg(); if (p) { const [a, b] = W(p.x, p.z); diamond(a, b, '#ff8a3c', 9); txt(mq.t, a, b - 16 * f, '#ff8a3c', 16); } }
   const pp = P.cave ? P.cave.ent : P.pos, [px, pz] = W(pp.x, pp.z); x.save(); x.translate(px, pz); x.rotate(-P.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2 * f;
   x.beginPath(); x.moveTo(0, -13 * f); x.lineTo(9 * f, 10 * f); x.lineTo(0, 4 * f); x.lineTo(-9 * f, 10 * f); x.closePath(); x.fill(); x.stroke(); x.restore();
   txt('N', S / 2, 24 * f, '#fff', 20); txt(`Zoom ×${MV.zoom.toFixed(1)}`, S - 50 * f, S - 14 * f, '#ccc', 13);
 }
 function renderQlog() {
-  let h = `<h3>Historia (${mi}/${MQ.length})</h3>`;
+  const ch = chapAt(mi); let h = `<h3>Capítulo ${ch.n}: ${ch.t} (${Math.min(mi, chapEnd(ch)) - MIDX[ch.id]}/${chapEnd(ch) - MIDX[ch.id]})</h3>`;
   if (MQ[mi]) h += `<div class="q${track === 'main' ? ' tr' : ''}"><b>${MQ[mi].t}</b><span>${MQ[mi].d}</span><br>${track === 'main' ? '<small style="color:var(--ember)">Siguiendo</small>' : '<button class="sm" data-tr="main">Seguir</button>'}</div>`;
-  h += `<h3>Zonas (${Object.values(unlocked).filter(Boolean).length}/5)</h3>` + ZONES.map(Z => `<div class="zr${unlocked[Z.id] ? '' : ' lk'}"><i style="background:#${Z.col.toString(16).padStart(6, '0')}"></i><span><b>${Z.n}</b>${unlocked[Z.id] ? Z.clima : 'Bloqueada por una valla robot'}</span></div>`).join('');
+  if (cityG.visible) h += '<h3>Ciudad</h3><p style="color:var(--dim);font-size:14px;margin:0 0 8px">Puerto Alba: la invasión está muy avanzada. Quedan muy pocos sobrevivientes. El refugio del metro es seguro: los robots no se acercan a su fogata.</p>';
+  else h += `<h3>Zonas (${Object.values(unlocked).filter(Boolean).length}/5)</h3>` + ZONES.slice(0, 5).map(Z => `<div class="zr${unlocked[Z.id] ? '' : ' lk'}"><i style="background:#${Z.col.toString(16).padStart(6, '0')}"></i><span><b>${Z.n}</b>${unlocked[Z.id] ? Z.clima : 'Bloqueada por una valla robot'}</span></div>`).join('');
   h += `<h3>Opcionales (${stats.side}/${SQ.length})</h3>`;
-  const vis = SQ.filter(q => q.st !== 'hidden');
+  const vis = SQ.filter(q => q.st !== 'hidden' && (here(q) || q.st === 'done'));
   h += vis.length ? vis.map(q => {
     const can = q.st !== 'done', tr = track === q.id;
     return `<div class="q${q.st === 'done' ? ' done' : ''}${tr ? ' tr' : ''}"><b>${q.n}</b><span>${q.st === 'done' ? 'Completada · ' + q.reward : q.desc(q)}</span>${can ? `<br><span style="font-size:13px">Recompensa: ${q.reward}</span><br>` + (tr ? '<small style="color:#7fd8ff">Siguiendo</small>' : `<button class="sm" data-tr="${q.id}">Seguir</button>`) : ''}</div>`;
@@ -1694,7 +2052,8 @@ function shuttlePath(u, out) { const E = _b.set(C.x, H(C.x, C.z) + 1.2, C.z); co
 function startIntro() { state = 'intro'; introT = 0; impacted = false; $('start').classList.remove('on'); $('cine').classList.add('on'); shuttle.visible = false; hour = 6.3; }
 function updIntro(dt) {
   introT += dt; const t = introT;
-  let s = ''; for (const [ts, tx] of SUBS) if (t >= ts) s = tx; $('subs').textContent = s;
+  let s = ''; for (const [ts, tx] of SUBS) if (t >= ts) s = tx; if ($('subs').textContent !== s) { $('subs').textContent = s; if (s) sayLine(s); }
+  engSet(t >= 8 && t < 23 ? .2 + (t > 15 ? .1 : 0) : 0, false);
   hour = Math.min(7.2, 6.3 + t * .03);
   if (t < 8) { const k = t / 8; camera.position.set(lerp(40, 10, k), lerp(35, 45, k), lerp(270, 235, k)); camera.lookAt(-40, lerp(60, 150, k), -400); }
   if (t >= 8 && t < 23) {
@@ -1715,6 +2074,7 @@ function updIntro(dt) {
 function endIntro() {
   if (state !== 'intro') return;
   if (!impacted) { impacted = true; placeWreck(); }
+  engSet(0); voice.stop(); setTimeout(() => showChapter(CHAPTERS[0]), 2600);
   shuttle.visible = true; fighters.forEach(f => f.visible = false); lasers.forEach(l => l.visible = false);
   $('cine').classList.remove('on'); $('fadetxt').textContent = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = 1;
   state = 'play'; hour = 7.5; P.pos.y = H(P.pos.x, P.pos.z); P.yaw = Math.atan2(-(lucia.position.x - P.pos.x), -(lucia.position.z - P.pos.z)); stats.t0 = performance.now();
@@ -1726,32 +2086,457 @@ function endIntro() {
 
 // ---------- Final y muerte ----------
 let heliT = -1;
-function startEnding() { state = 'ending'; heliT = 0; heli.visible = true; aliens.forEach(a => a.flee = .01); toast('¡El helicóptero llegó!'); }
+function startEnding() { state = 'ending'; heliT = 0; heli.visible = true; engSet(.3, true); aliens.forEach(a => a.flee = .01); toast('¡El helicóptero llegó!'); }
 function updEnding(dt) {
   heliT += dt; rotor.rotation.y += dt * 25; const top = BEACON.clone().add(_tmp.set(9, 14, 4)), land2 = new V3(BEACON.x + 9, H(BEACON.x + 9, BEACON.z + 4) + 1.6, BEACON.z + 4), from = new V3(BEACON.x - 160, 60, BEACON.z + 140);
   if (heliT < 10) { heli.position.lerpVectors(from, top, heliT / 10); heli.lookAt(top); }
   else if (heliT < 14) heli.position.lerpVectors(top, land2, (heliT - 10) / 4);
   if (heliT > 10 && Math.random() < .5) puff(_a.set(heli.position.x + rand(-4, 4), H(heli.position.x, heli.position.z) + .3, heli.position.z + rand(-4, 4)), 0xd8cfb0, .6, new V3(rand(-3, 3), .5, rand(-3, 3)), 1, 2);
-  if (heliT > 15 && state === 'ending') cineEnding();
+  if (heliT > 15 && state === 'ending') { engSet(.15, true); cineEnding(); }
 }
 function win() {
   state = 'win'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on');
   const min = Math.round((performance.now() - stats.t0) / 60000);
-  $('wstats').innerHTML = [['Días sobrevividos', stats.day], ['Zonas exploradas', `${Object.values(unlocked).filter(Boolean).length}/5`], ['Robots destruidos', stats.kills], ['Animales cazados', stats.hunt], ['Árboles talados', stats.trees], ['Minerales extraídos', stats.ores], ['Misiones opcionales', `${stats.side}/${SQ.length}`], ['Tiempo de juego', `${min} min`]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  engSet(0); voice.stop(); $('wstats').innerHTML = [['Capítulos completados', '3/3'], ['Días sobrevividos', stats.day], ['Zonas exploradas', `${Object.values(unlocked).filter(Boolean).length}/5`], ['Robots destruidos', stats.kills], ['Animales cazados', stats.hunt], ['Árboles talados', stats.trees], ['Minerales extraídos', stats.ores], ['Misiones opcionales', `${stats.side}/${SQ.length}`], ['Tiempo de juego', `${min} min`]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
   $('win').classList.add('on');
 }
 $('again').addEventListener('click', () => location.reload());
 function die() { state = 'dead'; if (document.exitPointerLock) document.exitPointerLock(); $('pause').classList.remove('on'); $('dead').classList.add('on'); }
 $('revive').addEventListener('click', () => {
-  $('dead').classList.remove('on'); if (P.cave) { P.cave = null; setCaveVis(null); } const s = fire.visible ? fire.position : lucia.position; P.pos.set(s.x + 2, 0, s.z + 2); P.pos.y = H(P.pos.x, P.pos.z);
+  $('dead').classList.remove('on'); if (P.cave) { P.cave = null; setCaveVis(null); } const s = cityG.visible ? METRO : fire.visible ? fire.position : lucia.position; P.pos.set(s.x + 2, 0, s.z + 2); P.pos.y = H(P.pos.x, P.pos.z);
   P.hp = 60; P.food = Math.max(P.food, 45); for (const a of aliens) if (!a.boss && a.g.position.distanceTo(P.pos) < 25) a.flee = .01;
   state = mi >= MQ.length ? 'ending' : 'play'; lock();
 });
 
+// ---------- Capítulos ----------
+const CHAPTERS = [
+  { n: 1, id: 'talk', t: 'Náufragos', s: 'Sobrevive en la isla y encuentra a los tuyos.' },
+  { n: 2, id: 'raid', t: 'Escapar de la isla', s: 'Lucha junto a la tribu, repara la radio y pide rescate.' },
+  { n: 3, id: 'c3wake', t: 'La ciudad caída', s: 'Puerto Alba está en ruinas y quedan muy pocos. Busca un barco para huir.' }
+];
+const chapAt = i => { let c = CHAPTERS[0]; for (const ch of CHAPTERS) if (i >= MIDX[ch.id]) c = ch; return c; };
+const chapEnd = ch => CHAPTERS[ch.n] ? MIDX[CHAPTERS[ch.n].id] : MQ.length;
+let chapT = 0;
+function showChapter(ch) {
+  $('chN').textContent = `Capítulo ${ch.n}`; $('chT').textContent = ch.t; $('chS').textContent = ch.s; $('chap').classList.add('on'); chapT = 5;
+  tone(220, 1.6, 'triangle', .1); setTimeout(() => tone(330, 1.4, 'triangle', .08), 250); setTimeout(() => tone(440, 1.8, 'sine', .07), 500);
+  voice.say('Narrador', `Capítulo ${['uno', 'dos', 'tres'][ch.n - 1]}. ${ch.t}.`);
+}
+
+// ---------- Voces de los personajes ----------
+const OPT = { voice: true, music: true };
+try { Object.assign(OPT, JSON.parse(localStorage.getItem('us_opt') || '{}')); } catch (e) {}
+function syncOpt() { document.querySelectorAll('[data-opt]').forEach(b => { const k = b.dataset.opt; b.textContent = `${k === 'voice' ? 'Voces' : 'Música'}: ${OPT[k] ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', OPT[k] ? 'true' : 'false'); }); }
+function saveOpt() { try { localStorage.setItem('us_opt', JSON.stringify(OPT)); } catch (e) {} syncOpt(); }
+syncOpt();
+let tts = null;
+try { if (window.claude && window.claude.use) window.claude.use('tts').then(t => { tts = t; }, () => {}); } catch (e) {}
+const VOX = { 'Lucía': ['airy', 1.05, 1.25], 'Tomás': ['rounded', 1, .85], 'Yara': ['glassy', .92, 1.05], 'Nico': ['airy', 1.12, 1.6], 'Mía': ['airy', 1.12, 1.7], 'Vega': ['glassy', 1.02, 1.1], 'Ruiz': ['rounded', .95, .72], 'Rosa': ['glassy', .88, 1.15], 'Leo': ['buttery', 1.02, .95], 'Radio': ['rounded', 1.05, .9], 'Halcón': ['rounded', 1.05, .9], 'Ramón': ['buttery', .9, .7], 'Sofía': ['glassy', 1.05, 1.15], 'Mara': ['glassy', 1, 1.1], 'Kai': ['buttery', .95, .9], 'Elena': ['airy', 1, 1.2], 'Tukan': ['rounded', .95, .8], 'Taro': ['buttery', 1, .9], 'Bruno': ['rounded', 1, .8], 'Narrador': ['buttery', .95, .85] };
+function vox(name) { for (const k in VOX) if (name.includes(k)) return VOX[k]; return VOX.Narrador; }
+const voice = {
+  speaking: false, until: 0, noTts: false, esVoice: null, tok: 0,
+  clean: t => t.replace(/\*[^*]*\*/g, ' ').replace(/[—«»]/g, '').replace(/…/g, '... ').replace(/‑/g, '-').replace(/\s+/g, ' ').trim(),
+  say(name, text) {
+    if (!OPT.voice) return; text = this.clean(text); if (!text) return;
+    const [v, rate, pitch] = vox(name), tok = ++this.tok; this.speaking = true; this.until = performance.now() + 900 + text.length * 62 / rate;
+    if (tts && !this.noTts) {
+      tts.speak(text, { voice: v, rate, language: 'es' }).then(() => { if (tok === this.tok) this.speaking = false; }, e => {
+        if (tok === this.tok) this.speaking = false; const c = e && e.code;
+        if (c === 'not_granted' || c === 'unsupported' || c === 'unavailable') { this.noTts = true; if (tok === this.tok) this.web(text, rate, pitch, tok); }
+      });
+      return;
+    }
+    this.web(text, rate, pitch, tok);
+  },
+  web(text, rate, pitch, tok) {
+    const S = window.speechSynthesis; if (!S || !window.SpeechSynthesisUtterance) { this.speaking = false; return; }
+    try {
+      S.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'es-ES';
+      if (!this.esVoice) { const vs = S.getVoices().filter(v => /^es/i.test(v.lang)); this.esVoice = vs.find(v => /419|AR|MX|US/i.test(v.lang)) || vs[0] || null; }
+      if (this.esVoice) { u.voice = this.esVoice; u.lang = this.esVoice.lang; }
+      u.rate = rate; u.pitch = pitch; u.onend = u.onerror = () => { if (tok === this.tok) this.speaking = false; }; S.speak(u); this.speaking = true;
+    } catch (e) { this.speaking = false; }
+  },
+  stop() { this.tok++; this.speaking = false; try { if (tts) tts.stop(); } catch (e) {} try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} },
+  busy() { return OPT.voice && this.speaking && performance.now() < this.until + 3000; }
+};
+function sayLine(sub) { const m = sub.match(/^([^:.!?¡¿]{2,26}):\s*(.+)$/); if (m) voice.say(m[1], m[2]); else voice.say('Narrador', sub); }
+
+// ---------- Música y motores ----------
+const music = { mode: null, g: null, next: 0, step: 0 };
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function musicInit() { if (!ac || music.g) return; music.g = ac.createGain(); music.g.gain.value = 0; music.g.connect(ac.destination); }
+function mNote(f, t, dur, type, vol, cut) {
+  const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain(); o.type = type; o.frequency.value = f; fl.type = 'lowpass'; fl.frequency.value = cut;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.9, dur * .3)); g.gain.setValueAtTime(vol, t + dur * .6); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(fl).connect(g).connect(music.g); o.start(t); o.stop(t + dur + .05);
+}
+function mHit(t, k) {
+  const n = k === 'k' ? .3 : k === 's' ? .18 : .05, len = ac.sampleRate * n | 0, buf = ac.createBuffer(1, len, ac.sampleRate), a = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, k === 'h' ? 6 : 3);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; f.type = k === 'h' ? 'highpass' : 'lowpass'; f.frequency.value = k === 'k' ? 140 : k === 's' ? 1800 : 7000; g.gain.value = k === 'k' ? .8 : k === 's' ? .22 : .07;
+  s.connect(f).connect(g).connect(music.g); s.start(t);
+  if (k === 'k') { const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + .25); og.gain.setValueAtTime(.45, t); og.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(og).connect(music.g); o.start(t); o.stop(t + .32); }
+}
+const PROG = { cine: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [40, 47, 52, 55]], action: [[45, 52, 57], [44, 51, 56], [41, 48, 53], [43, 50, 55]], city: [[38, 45, 50, 53], [34, 41, 46, 50], [36, 43, 48, 51], [33, 40, 45, 48]] };
+function updMusic(mode) {
+  if (!ac || !music.g) return;
+  if (mode !== music.mode) { music.mode = mode; music.step = 0; music.next = ac.currentTime + .1; }
+  music.g.gain.setTargetAtTime(OPT.music && mode ? (mode === 'city' ? .4 : .55) : 0, ac.currentTime, .6);
+  if (!mode || !OPT.music) return;
+  const now = ac.currentTime; if (music.next < now - .5) music.next = now + .05;
+  const beat = mode === 'action' ? .22 : .5, pr = PROG[mode];
+  while (music.next < now + .35) {
+    const t = music.next, s = music.step, ch = pr[(s / (mode === 'action' ? 16 : 8) | 0) % pr.length];
+    if (mode === 'action') {
+      if (s % 16 === 0) ch.forEach(m => mNote(mtof(m), t, beat * 16, 'sawtooth', .022, 900));
+      mNote(mtof(ch[0] - 12), t, beat * .9, 'sawtooth', .06, 380);
+      if (s % 8 === 0 || s % 8 === 3) mHit(t, 'k'); if (s % 8 === 4) mHit(t, 's'); if (s % 2 === 1) mHit(t, 'h');
+    } else {
+      if (s % 8 === 0) ch.forEach(m => mNote(mtof(m), t, beat * 8.6, mode === 'city' ? 'triangle' : 'sawtooth', mode === 'city' ? .03 : .02, mode === 'city' ? 600 : 1100));
+      if (mode === 'cine' && s % 2 === 0) mNote(mtof(ch[(s / 2 | 0) % ch.length] + 12), t, beat * 1.8, 'triangle', .035, 2400);
+      if (mode === 'city' && s % 8 === 4 && Math.random() < .5) mNote(mtof(ch[2] + 12), t, beat * 3, 'sine', .03, 1800);
+      if (mode === 'cine' && s % 8 === 0) mHit(t, 'k');
+    }
+    music.step++; music.next += beat;
+  }
+}
+const COMBAT = ['night', 'raid', 'storm', 'ambush', 'tower', 'rescue', 'c3patrol', 'c3jam', 'c3dock', 'c3fuel'];
+function musicMode() {
+  if (state === 'intro') return introT < 24 ? 'cine' : null;
+  if (state === 'cine') return (cineQ && cineQ.mood) || 'cine';
+  if (state === 'win') return 'cine';
+  if (state !== 'play' && state !== 'ending') return null;
+  if (at('trial') && tribals.some(w => w.st === 'hostile')) return 'action';
+  if (aliens.some(a => !a.dead && !a.flee && (a.boss || (MQ[mi] && COMBAT.includes(MQ[mi].id))) && a.g.position.distanceTo(P.pos) < 40)) return 'action';
+  return inCity() ? 'city' : null;
+}
+const eng = { g: null };
+function engInit() {
+  if (!ac || eng.g) return; const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), a = buf.getChannelData(0); for (let i = 0; i < len; i++) a[i] = Math.random() * 2 - 1;
+  const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; eng.f = ac.createBiquadFilter(); eng.f.type = 'lowpass'; eng.f.frequency.value = 400; eng.g = ac.createGain(); eng.g.gain.value = 0;
+  eng.lfo = ac.createOscillator(); eng.lfo.frequency.value = 11; eng.lg = ac.createGain(); eng.lg.gain.value = 0; eng.lfo.connect(eng.lg).connect(eng.g.gain);
+  s.connect(eng.f).connect(eng.g).connect(ac.destination); s.start(); eng.lfo.start();
+}
+function engSet(v, heli) { if (!eng.g) return; const t = ac.currentTime; eng.g.gain.setTargetAtTime(v, t, .3); eng.lg.gain.setTargetAtTime(heli ? v * .9 : 0, t, .3); eng.f.frequency.setTargetAtTime(heli ? 300 : 700, t, .3); }
+function audioStart() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === 'suspended') ac.resume(); musicInit(); engInit(); }
+
+// ---------- Capítulo 2: la torre antiaérea ----------
+function shootTower() { if (!towerG.visible || towerS.dead) return; laserBetween(towerBeam, _a.copy(TOWER).setY(TOWER.y + 17.6), _b.set(TOWER.x + rand(-70, 70), TOWER.y + rand(90, 150), TOWER.z + rand(-70, 70))); towerShot = .12; if (P.pos.distanceTo(TOWER) < 90) sfx.laser(); }
+function cineTower() {
+  const t = TOWER;
+  playCine([
+    { d: 4, on: () => { towerG.visible = true; towerCol.on = true; sfx.radio(); }, from: CV(t.x + 16, H(t.x + 16, t.z + 14) + 4, t.z + 14), to: CV(t.x + 11, H(t.x + 11, t.z + 9) + 3, t.z + 9), lookA: CV(t.x, t.y + 8, t.z), lookB: CV(t.x, t.y + 18, t.z), sub: 'Halcón‑2: ¡Fuego antiaéreo! ¡Una torre robot nos dispara desde la isla!' },
+    { d: 4, from: CV(t.x - 8, H(t.x - 8, t.z + 10) + 2.2, t.z + 10), lookA: CV(t.x, t.y + 17, t.z), tick: () => { if (Math.random() < .1) shootTower(); }, sub: 'Halcón‑2: No podemos acercarnos hasta que la derriben. ¡Apunten al núcleo rojo de la base!' }
+  ], () => say([['Tomás', 'La torre está al sur del campamento, pasando el bosque. Golpea el núcleo con todo lo que tengas.'], ['Lucía', 'Si te rodean, el pulso EMP también le hace daño a la torre.']]), 'action');
+}
+
+// ---------- Capítulo 3: Puerto Alba ----------
+let dockT = 0, jamBoss = null, cryT = 0, cityFxT = 0, boomT = 20;
+function enterCityWorld(load) {
+  cityG.visible = true; flags.inCity = true; mother.position.set(CITY.x + 70, 270, CITY.z - 430); sea.position.x = CITY.x; sea.position.z = CITY.z;
+  heli.visible = true; heli.position.set(CRASH.x, 2.3, CRASH.z); heli.rotation.set(.22, 1.1, .62); rotor.rotation.set(.25, .4, .15); heliCol.on = true;
+  for (const n of npcs) if (!CITY_NPCS.includes(n) && n !== lucia && n !== tomas && n !== nico) n.visible = false;
+  tribals.forEach(w => { w.g.visible = false; w.st = 'idle'; }); storm.on = false; storm.k = 0; storm.next = 1e5;
+  fire.visible = false; fireCol.on = false; shelter.visible = false; shelterCols.forEach(c => c.on = false); beacon.visible = false; ring.visible = false; beaconLight.intensity = 0;
+  for (const a of aliens) scene.remove(a.g); aliens.length = 0; boss = null;
+  for (const a of animals) if (!a.fly) a.g.visible = false;
+  if (!enterCityWorld.fauna) { enterCityWorld.fauna = true; for (let i = 0; i < 6; i++) { const g = makeAnimal('gull', CITY.x + rand(-60, 60), CITY.z + rand(40, 110)); g.alt = rand(16, 30); g.rad = rand(14, 40); } }
+  if (!load) {
+    [lucia, tomas, nico].forEach(n => { n.visible = true; sitNPC(n, null); n.userData.ex.visible = false; });
+    placeNPC(lucia, CRASH.x + 4, CRASH.z + 3.5); placeNPC(tomas, CRASH.x - 3.5, CRASH.z + 4.5); placeNPC(nico, CRASH.x + 1.5, CRASH.z + 6);
+    vega.visible = true; placeNPC(vega, CRASH.x - 4.5, CRASH.z + 3); sitNPC(vega, 'sit');
+    ruiz.visible = true; placeNPC(ruiz, METRO.x - 3, METRO.z - 9); rosa.visible = true; placeNPC(rosa, METRO.x + 4, METRO.z + 3); sitNPC(rosa, 'sit');
+    leo.visible = true; placeNPC(leo, DOCK.x + 2, DOCK.z + 12); mia.visible = true; placeNPC(mia, MIA.x, MIA.z - 1); sitNPC(mia, 'sit');
+  }
+  mapFogDirty = true; hudDirty = true;
+}
+const hk = { t: 0, boom: false, hit: false }, HA = CL(-130, -150, 46), HB = CL(4, -16, 30);
+function heliFly(dt) {
+  hk.t += dt; const T = Math.min(hk.t, 17.5); rotor.rotation.y += dt * 25;
+  if (T < 12) { const u = T / 12; heli.position.lerpVectors(HA, HB, u); heli.position.y = 46 - 16 * u; _a.lerpVectors(HA, HB, Math.min(1, u + .03)); _a.y = heli.position.y; heli.lookAt(_a); engSet(.32, true); }
+  else if (!hk.boom) {
+    const k = (T - 12) / 5.5, a = T * 4.5, r = 7 * (1 - k); heli.position.set(lerp(HB.x, CRASH.x, k) + Math.cos(a) * r, lerp(30, 2.3, Math.pow(k, 1.4)), lerp(HB.z, CRASH.z, k) + Math.sin(a) * r); heli.rotation.set(.25 * k, a * 1.3, .5 * k);
+    if (Math.random() < .9) puff(heli.position, Math.random() < .3 ? 0xff7a2a : 0x333333, rand(.6, 1.2), new V3(rand(-1, 1), rand(1, 2), rand(-1, 1)), 2, 3, 0, .7);
+  }
+  if (hk.t >= 17.5 && !hk.boom) crashBoom();
+}
+function crashBoom() {
+  hk.boom = true; heli.position.set(CRASH.x, 2.3, CRASH.z); heli.rotation.set(.22, 1.1, .62); heliCol.on = true; engSet(0); sfx.boom(); shake = 1.5;
+  burst(heli.position, 0xff8030, 40, 9, .4); for (let i = 0; i < 20; i++) puff(heli.position, 0x333333, rand(1, 2), new V3(rand(-2, 2), rand(1, 4), rand(-2, 2)), 3, 4, 0, .7);
+  const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = 1; requestAnimationFrame(() => { fl.style.transition = 'opacity 1.6s'; fl.style.opacity = 0; });
+}
+function toCity() {
+  state = 'cine'; voice.stop(); mouseDown = false; for (const k in keys) keys[k] = false; if (dlg) { dlg = null; $('dlg').classList.remove('on'); }
+  const f = $('fade'); f.style.transition = 'opacity 1.2s'; f.style.opacity = 1; $('hud').classList.remove('on'); $('cine').classList.add('on'); held.visible = false;
+  setTimeout(() => { $('fadetxt').textContent = 'Horas después…'; }, 1300);
+  setTimeout(() => {
+    $('fadetxt').textContent = ''; enterCityWorld(false); P.pos.set(CRASH.x + 4, 1, CRASH.z + 9); hk.t = 0; hk.boom = false; hk.hit = false; heliFly(0);
+    f.style.transition = 'opacity 1.5s'; f.style.opacity = 0; cineCity();
+  }, 3800);
+}
+function cineCity() {
+  const tk = (t, dt) => heliFly(dt);
+  playCine([
+    { d: 5, from: CL(-70, -70, 18), to: CL(-52, -52, 22), follow: () => heli.position, tick: tk, sub: 'Horas después, el Halcón‑2 llega a la costa del continente.' },
+    { d: 5, from: CL(60, 30, 48), to: CL(30, 0, 42), lookA: CL(30, -40, 0), lookB: CL(0, -60, 0), tick: tk, sub: 'Puerto Alba. La ciudad que conocían ya no existe.' },
+    { d: 3.5, from: CL(20, -6, 8), to: CL(16, -2, 6), follow: () => heli.position, sub: 'Vega: ¡Nos marcaron desde la plaza! ¡Agárrense!',
+      tick: (t, dt) => { tk(t, dt); if (hk.t > 10.4 && hk.t < 12.4 && Math.random() < .5) { laserBetween(towerBeam, _a.copy(JAM).setY(26), heli.position); towerShot = .08; sfx.laser(); } if (hk.t > 11.6 && !hk.hit) { hk.hit = true; sfx.boomS(); burst(heli.position, 0xffa040, 25, 6, .3); shake = .6; } } },
+    { d: 4.5, from: CL(-12, 18, 4), to: CL(-14, 16, 3), follow: () => heli.position, tick: tk, sub: '' }
+  ], () => { towerBeam.visible = false; if (!hk.boom) crashBoom(); afterCrash(); }, 'action');
+}
+function afterCrash() {
+  P.pos.set(CRASH.x + 4, 1, CRASH.z + 9); P.yaw = Math.atan2(-(lucia.position.x - P.pos.x), -(lucia.position.z - P.pos.z)); P.pitch = 0; P.hp = Math.min(P.hp, 70); P.vy = 0;
+  canvas.style.filter = 'blur(8px)'; requestAnimationFrame(() => { canvas.style.transition = 'filter 3s'; canvas.style.filter = 'blur(0px)'; }); setTimeout(() => { canvas.style.transition = ''; canvas.style.filter = ''; }, 3300);
+  showChapter(CHAPTERS[2]); pendingSave = true;
+}
+const faceCam = (n, d = 2.4, up = 1.75) => { const v = P.pos.clone().sub(n.position).setY(0).normalize(); return CV(n.position.x + v.x * d, n.position.y + up, n.position.z + v.z * d); };
+function cineMetro() {
+  playCine([
+    { d: 3.5, from: () => behind(2, 2.2), to: () => behind(1, 2), lookA: METRO.clone().setY(2), sub: 'Una barricada de bolsas de arena. Humo de una fogata.' },
+    { d: 4, on: () => { ruiz.rotation.y = Math.atan2(P.pos.x - ruiz.position.x, P.pos.z - ruiz.position.z); }, from: () => faceCam(ruiz), lookA: () => ruiz.position.clone().setY(ruiz.position.y + 1.6), sub: 'Ruiz: ¡Alto! ¡Manos arriba!… Tranquilo, eres humano. Pasa, rápido.' },
+    { d: 4, from: CV(METRO.x + 10, 9, METRO.z - 14), to: CV(METRO.x + 6, 7, METRO.z - 10), lookA: METRO.clone().setY(1.5), sub: 'Quedan pocos sobrevivientes en Puerto Alba. Muy pocos.' }
+  ], () => { flags.metroSeen = true; });
+}
+function spawnPatrol(n = 6) { for (let i = 0; i < n; i++) { const a = spawnAlien(CITY.x + 60 + (i % 2 ? 2.5 : -2.5), CITY.z - 70 - i * 3, 0, 1.5, { stay: true, pat: true }); if (a) a.goal = METRO.clone(); } }
+function cinePatrol() {
+  playCine([
+    { d: 3.5, on: () => { stats.patK = 0; spawnPatrol(6); }, from: CL(64, -36, 2.2), to: CL(63, -40, 2), follow: () => { const a = aliens.find(a => a.pat && !a.dead); return a ? _cl.copy(a.g.position).setY(2.5) : _cl.copy(CL(60, -70, 2)); }, sub: 'Ruiz: ¡Patrulla! ¡Vienen por la avenida del este!', tick: drum },
+    { d: 3.5, from: () => faceCam(ruiz), lookA: () => ruiz.position.clone().setY(ruiz.position.y + 1.6), sub: 'Ruiz: Si llegan al refugio, estamos perdidos. ¡Detenlos antes!' }
+  ], null, 'action');
+}
+function cineMia() {
+  flags.miaCine = true;
+  playCine([
+    { d: 4, from: CV(MIA.x - 14, 9, MIA.z + 18), to: CV(MIA.x - 8, 6, MIA.z + 13), lookA: CV(MIA.x, 2, MIA.z), sub: 'Bajo los escombros, una voz pide ayuda.' },
+    { d: 3.5, from: CV(MIA.x + 1.5, 2.2, MIA.z + 2), lookA: () => mia.position.clone().setY(1.3), sub: 'Mía: ¡Ayuda! ¡Estoy atrapada! ¡No puedo salir!' }
+  ], () => say([['Mía', '¡Por favor! ¡Las piedras tapan la salida! ¡Rómpelas!']]));
+}
+function spawnJamBoss() { const b = spawnAlien(JAM.x, JAM.z, 5, 8, { boss: true, name: 'Centinela urbano' }); if (b) { b.jam = true; b.hp = b.max = 380; } return b; }
+function cineJam() {
+  playCine([
+    { d: 4, from: CV(JAM.x + 18, 3, JAM.z + 20), to: CV(JAM.x + 14, 4, JAM.z + 15), lookA: CV(JAM.x, 6, JAM.z), lookB: CV(JAM.x, 24, JAM.z), sub: 'Leo (radio): Esa antena bloquea todo: el motor, la radio, hasta las brújulas.' },
+    { d: 3.5, on: () => { if (!jamBoss || jamBoss.dead) jamBoss = spawnJamBoss(); }, from: CV(JAM.x - 10, 4, JAM.z + 12), follow: () => jamBoss && !jamBoss.dead ? _cl.copy(jamBoss.g.position).setY(4) : _cl.copy(JAM).setY(4), sub: 'Un Centinela urbano custodia la plaza.', tick: drum }
+  ], null, 'action');
+}
+const DOCKERS = () => [[lucia, -2, 100], [tomas, 2, 101], [nico, -1, 104], [vega, 2, 106], [ruiz, -2, 95], [rosa, 1.5, 110], [mia, -1.5, 112]];
+function cineDock() {
+  playCine([
+    { d: 4, on: () => { DOCKERS().forEach(([n, dx, dz]) => { n.visible = true; sitNPC(n, null); placeNPC(n, CITY.x + dx, CITY.z + dz); n.rotation.y = Math.PI; }); placeNPC(leo, DOCK.x + 3.5, CITY.z + 116); dockT = 75; flags.dockStarted = true; }, from: CL(-12, 118, 5), to: CL(-9, 112, 4.5), lookA: CL(8, 110, 1.5), sub: 'Leo: ¡Necesito un minuto y medio para calentar el motor!' },
+    { d: 3.5, from: CL(0, 84, 3), to: CL(0, 80, 3.5), lookA: CL(0, 40, 2), sub: 'Ruiz: ¡Ahí vienen! ¡Que nadie pase del muelle!', tick: drum }
+  ], () => say([['Lucía', '¡Aguanta! ¡Si te rodean, usa el pulso EMP (G)!']]), 'action');
+}
+function cineFinal() {
+  const bp = () => boat.position;
+  playCine([
+    { d: 4.5, on: () => { CITY_NPCS.concat([lucia, tomas, nico]).forEach(n => n.visible = false); aliens.forEach(a => a.flee = .01); }, from: CL(-6, 100, 4), to: CL(-8, 96, 5), follow: () => _cl.copy(bp()).setY(2), tick: (t, dt) => { bp().z += dt * t * 1.2; bp().x += dt * t * .4; }, sub: 'El Gaviota se aleja del muelle con todos a bordo.' },
+    { d: 5, from: CL(30, 150, 30), to: CL(20, 170, 36), lookA: CL(0, 0, 10), tick: (t, dt) => { bp().z += dt * 8; }, sub: 'Lucía: Puerto Alba… nunca pensé que la vería así.' },
+    { d: 5, from: () => bp().clone().add(new V3(10, 4, 14)), follow: () => bp(), tick: (t, dt) => { bp().z += dt * 8; }, sub: 'Vega: Rumbo al sur. Dicen que en las islas del sur todavía resisten.' },
+    { d: 6, from: () => bp().clone().add(new V3(-6, 3, 10)), to: () => bp().clone().add(new V3(-8, 6, 12)), follow: () => mother.position, tick: (t, dt) => { bp().z += dt * 8; }, sub: 'Pero la nave nodriza sigue en el cielo. Esta historia continuará…' }
+  ], win, 'cine');
+}
+function updCity(dt, t) {
+  if (!cityG.visible) return;
+  cityFlames.forEach((f, i) => f.scale.set(1, .75 + Math.sin(t * 11 + i * 1.7) * .3, 1));
+  campFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 13 + i * 2) * .25, 1));
+  cityLights.forEach((l, i) => { l.position.copy(cityFires[i]).setY(cityFires[i].y + 2); l.intensity = 1.6 + Math.sin(t * 9 + i) * .4; });
+  campLight.intensity = 1.4 + Math.sin(t * 17) * .25;
+  cityFxT -= dt; if (cityFxT < 0) { cityFxT = .22; const p = cityFires[(Math.random() * 3) | 0]; puff(_a.copy(p).setY(p.y + 2.5), 0x2a2a2a, rand(.8, 1.4), new V3(rand(-.3, .3) + .5, rand(2, 3), rand(-.3, .3)), 5, 3, 0, .45); if (Math.random() < .5) puff(_a.copy(heli.position).setY(3.5), 0x444444, rand(.4, .8), new V3(.3, 2, 0), 3, 2, 0, .4); }
+  cityDrones.forEach(d => { d.ph += dt * .12; d.s.position.set(CITY.x + Math.cos(d.ph) * d.r, 42 + Math.sin(t + d.ph) * 2, CITY.z - 20 + Math.sin(d.ph) * d.r); d.s.rotation.y += dt * 2; });
+  for (const c of cars) if (c.bat) { const on = at('c3bat') && !c.taken; c.mark.visible = on; c.hood.rotation.x = on ? -1.1 : 0; if (on) c.mark.position.y = 2.4 + Math.sin(t * 3) * .15; }
+  if (!jammer.dead) { jamRings.forEach((r, i) => { r.rotation.z += dt * (1 + i); r.position.y = 9 + i * 5 + Math.sin(t * 2 + i) * .4; }); jamCore.rotation.y += dt * 2; }
+  if (jamFall >= 0 && jamFall < 3) { jamFall += dt; jamG.rotation.x = Math.min(1.45, jamFall * jamFall * .5); if (jamG.rotation.x >= 1.45) { jamFall = 3; jamCol.on = false; shake = .8; sfx.boomS(); burst(_a.copy(JAM).setY(2), 0x8a847a, 30, 8, .3); } }
+  if (state !== 'play') return;
+  if (at('c3metro') && !flags.metroSeen && P.pos.distanceTo(METRO) < 26) cineMetro();
+  if (at('c3mia') && !flags.miaCine && P.pos.distanceTo(MIA) < 30) cineMia();
+  if (at('c3mia') && !miaS.dead) { cryT -= dt; const d = P.pos.distanceTo(MIA); if (cryT < 0 && d < 70 && !dlg) { cryT = rand(7, 11); if (d < 45 && !voice.busy()) voice.say('Mía', ['¡Ayuda!', '¿Hay alguien ahí?', '¡Estoy aquí abajo!'][(Math.random() * 3) | 0]); else toast('Se oyen gritos al este…'); } }
+  boomT -= dt; if (boomT < 0) { boomT = rand(18, 40); setTimeout(() => noise(2, .1, 160), rand(0, 400)); }
+}
+function updStructs(dt) {
+  towerShot -= dt; if (towerShot <= 0) towerBeam.visible = false;
+  if (towerG.visible && !towerS.dead) { towerTop.rotation.y += dt * .6; towerCore.rotation.y += dt * 2; if (towerShot < -1.4 && state === 'play' && P.pos.distanceTo(TOWER) < 160) shootTower(); }
+  if (towerFall >= 0 && towerFall < 3) { towerFall += dt; towerG.rotation.z = Math.min(1.45, towerFall * towerFall * .5); if (towerG.rotation.z >= 1.45) { towerFall = 3; towerCol.on = false; shake = .8; sfx.boomS(); burst(_a.copy(TOWER).setY(TOWER.y + 2), 0x8a847a, 30, 8, .3); } }
+}
+const cityPlaces = () => [[PHARM, 'Farmacia'], [SUPER, 'Supermercado'], [METRO, 'Refugio del metro'], [GAS, 'Gasolinera'], [DOCK, 'Muelle'], [JAM, jammer.dead ? 'Antena (destruida)' : 'Antena robot'], [POLICE, 'Comisaría'], [MIA, 'Edificio derrumbado'], [CRASH, 'Helicóptero']];
+const nearestLoot = kind => nearest(loots.filter(l => l.kind === kind && !l.taken).map(l => l.pos));
+const nearestCar = () => nearest(cars.filter(c => c.bat && !c.taken).map(c => c.pos));
+function talkCity(n) {
+  if (!cityG.visible) return false;
+  const q = MQ[mi] && MQ[mi].id;
+  if (n === lucia) {
+    if (at('c3wake')) { say([['Lucía', '¡Estás vivo! El helicóptero quedó destrozado… pero estamos todos.'], ['Lucía', 'La capitana Vega está herida. Tiene la pierna lastimada y mucho dolor.'], ['Lucía', 'Vi una farmacia con una cruz verde, ahí nomás, al norte de la avenida. ¡Busca un botiquín!']], null, () => { flags.c3talk = true; }); return true; }
+    const tips = { c3med: 'La farmacia es la de la cruz verde, al norte de la avenida.', c3vega: '¡Rápido, llévale el botiquín a Vega!', c3metro: 'Vega dice que hay gente en la estación de metro, al este de la avenida.', c3ruiz: 'Habla con el sargento. Parece que él organiza todo acá.', c3food: 'El supermercado está al oeste. Seguro hay robots cuidándolo.', c3patrol: '¡Detén a esos robots antes de que lleguen al refugio!', c3leo: 'El puerto está al sur. Busca al mecánico.', c3fuel: 'La gasolinera está en el puerto, del lado oeste.', c3bat: 'Los autos con el capó abierto tienen baterías. Están marcados en el mapa.', c3mia: '¿Escuchas eso? ¡Alguien grita en el edificio derrumbado del este!', c3boat: 'Lleva todo al barco de Leo.', c3jam: 'La antena está en la plaza central. Ve preparado: un Centinela la cuida.', c3gather: 'Hay que avisarle a Ruiz. ¡Nos vamos!', c3dock: '¡Aguanta! ¡Ya casi está!', c3sail: '¡Sube al barco!' };
+    say([['Lucía', tips[q] || 'Nunca pensé que vería la ciudad así…']]); return true;
+  }
+  if (n === tomas) { say([['Tomás', reached('c3ruiz') ? 'Ruiz dice que los robots patrullan más de noche. Si oscurece, quédate cerca del refugio.' : 'Esto es peor de lo que imaginaba. ¿Dónde está toda la gente?']]); return true; }
+  if (n === nico) { say([['Nico', reached('c3boat') ? '¡Mía y yo jugamos a las cartas! Ella hace trampa.' : 'Tengo miedo… pero vos siempre nos salvás.']]); return true; }
+  if (n === vega) {
+    if (at('c3vega') && inv.medkit > 0) { say([['Vega', '¿Un botiquín? Me salvaste… Déjame vendar esta pierna.'], ['Vega', 'Cuando caímos vi humo y una bandera en la estación de metro, al este de la avenida. Debe haber sobrevivientes.'], ['Vega', 'Ve tú primero. Nosotros te seguimos despacio.']], null, () => { inv.medkit--; flags.vegaOk = true; sitNPC(vega, null); hudDirty = true; }); return true; }
+    if (!flags.vegaOk) { say([['Vega', 'Capitana Vega, piloto del Halcón‑2… Ay. Creo que tengo la pierna rota.'], ['Vega', 'Necesito un botiquín. Lucía dice que hay una farmacia cerca.']]); return true; }
+    say([['Vega', reached('c3jam') ? 'Sin esa antena, el barco no puede navegar ni pedir ayuda. Hay que tirarla.' : 'Gracias por curarme. Pronto podré caminar sola.']]); return true;
+  }
+  if (n === ruiz) {
+    if (at('c3ruiz')) { say([['Ruiz', 'Sargento Ruiz. Antes vivían once mil personas en Puerto Alba. Hoy quedamos… nosotros.'], ['Ruiz', 'Los robots llegaron hace tres semanas. Derribaron los edificios buscando gente.'], ['Ruiz', 'En el muelle hay un barco, el Gaviota. Leo, un mecánico, intenta arreglarlo para irnos al sur.'], ['Ruiz', 'Pero lo urgente primero: no nos queda comida. El supermercado del oeste todavía tiene cajas. ¿Puedes ir?']], null, () => { flags.talkRuiz = true; }); return true; }
+    if (at('c3gather')) { say([['Ruiz', '¿La antena cayó? ¡Entonces es ahora o nunca!'], ['Ruiz', '¡Todos de pie! ¡Rosa, Mía, nos vamos al muelle!']], null, () => { flags.gathered = true; }); return true; }
+    const aq = sq('armory');
+    if (aq.st === 'avail') { say([['Ruiz', 'La armería de la comisaría, al norte, sigue cerrada. Ahí guardábamos pulsos EMP.'], ['Ruiz', 'Toma mi llave. Lo que encuentres, quédatelo: lo vas a necesitar más que yo.']], accept(aq, n)); return true; }
+    say([['Ruiz', isNight() ? 'De noche patrullan más. Puedes dormir en las carpas del refugio.' : 'Aquí estás a salvo: los robots no se acercan al fuego de la barricada.']]); return true;
+  }
+  if (n === rosa) {
+    const mq = sq('michi');
+    if (mq.st === 'avail') { say([['Rosa', 'Hijo, ¿no viste a mi gata? Se llama Michi, es naranja. Se escapó cuando empezaron las explosiones.'], ['Rosa', 'La vi por última vez en la calle del noroeste, entre los autos. Si me la traes, te doy lo que guardé.']], accept(mq, n)); return true; }
+    if (mq.st === 'ret') { say([['Rosa', '¡Michi! ¡Mi bebé! Gracias, gracias. Toma, guardé estas latas y vendas para una ocasión especial.']], null, () => { give('ration', 3); give('bandage', 2); sideDone('michi'); cat.visible = true; cat.position.set(rosa.position.x + .8, 1, rosa.position.z + .6); }); return true; }
+    say([['Rosa', reached('c3boat') ? 'Esa nena, Mía, me recuerda a mi nieta. Cuídala.' : 'Cuando yo era joven, este puerto estaba lleno de barcos y de música…']]); return true;
+  }
+  if (n === leo) {
+    if (at('c3leo')) { say([['Leo', '¡Eh! ¿Alguien vivo? Leo, mecánico. Este es el Gaviota: el último barco que flota en Puerto Alba.'], ['Leo', 'El motor anda, pero no tengo combustible. Hay bidones en la gasolinera del puerto, al oeste.'], ['Leo', 'Y necesito dos baterías. Sácalas de los autos abandonados: te marco en el mapa los que todavía sirven.']], null, () => { flags.talkLeo = true; }); return true; }
+    if (at('c3boat')) { say([['Leo', '¡Combustible y baterías! Eres un genio. Déjame conectar todo…'], ['Leo', '…No. El motor arranca, pero la computadora se vuelve loca. Es esa antena robot de la plaza: bloquea todas las señales.'], ['Leo', 'Si no la destruyes, no saldremos ni del puerto.']], null, () => { inv.fuel = Math.max(0, inv.fuel - 3); inv.battery = Math.max(0, inv.battery - 2); flags.boatFixed = true; hudDirty = true; }); return true; }
+    say([['Leo', { c3fuel: 'Bidones rojos, en la gasolinera. Ten cuidado: los robots la vigilan.', c3bat: 'Dos baterías. Busca los autos marcados en el mapa.', c3mia: '¿Gritos? Ve, yo sigo con el motor.', c3jam: 'La antena está en la plaza central. ¡Destrúyela!', c3gather: '¡Trae a todos! Yo caliento el motor.', c3dock: '¡Ya casi! ¡Aguanta!', c3sail: '¡Sube!' }[q] || 'Este barco nos va a sacar de aquí. Te lo prometo.']]); return true;
+  }
+  if (n === mia) {
+    if (at('c3mia') && miaS.dead) { say([['Mía', 'Gracias… pensé que nadie me iba a encontrar.'], ['Mía', 'Me escondí cuando vinieron las máquinas, y el techo se cayó.'], ['Mía', '¿Me llevas con los demás? ¿Hay más gente?']], null, () => { fadeJump(() => { sitNPC(mia, null); placeNPC(mia, METRO.x - 2, METRO.z + 5); flags.miaSaved = true; toast('Mía está a salvo en el refugio'); }); }); return true; }
+    if (at('c3mia')) { say([['Mía', '¡Aquí! ¡Rompe las piedras!']]); return true; }
+    say([['Mía', 'Ruiz dice que eres un héroe. ¿Es verdad que viviste en una isla con una tribu?']]); return true;
+  }
+  return false;
+}
+
+// ---------- Guardar y cargar partida ----------
+const SKEY = 'ultima_senal_partida_v1';
+let saveData = null, cloudDoc = null, saveT = 0, pendingSave = false;
+function readLocalSave() { try { const s = localStorage.getItem(SKEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function saveInfo(d) { const ch = chapAt(d.mi), q = MQ[d.mi]; return `Capítulo ${ch.n}: ${ch.t} · ${q ? q.t : 'Final'} · Día ${d.stats && d.stats.day || 1}`; }
+function showContinue() { const b = $('cont'); if (!b) return; b.style.display = saveData ? '' : 'none'; $('contInfo').textContent = saveData ? 'Partida guardada: ' + saveInfo(saveData) : ''; }
+saveData = readLocalSave(); showContinue();
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return; const [db, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); if (!db || !u) return;
+    const id = await u.id(); if (!id) return; cloudDoc = db.doc(`data/users/${id}/partida`); const snap = await cloudDoc.get();
+    if (snap.exists) { const d = JSON.parse(snap.data().json); if (d && d.mi !== undefined && (!saveData || d.when > saveData.when)) { saveData = d; showContinue(); } }
+  } catch (e) {}
+})();
+function snapshot() {
+  const r2 = v => Math.round(v * 100) / 100;
+  return { v: 1, when: Date.now(), mi, killBase, rescueT, stormT, dockT, hour, nightFall, track, lampOn,
+    inv: Object.assign({}, inv), eq: Object.assign({}, eq), stats: Object.assign({}, stats, { play: Math.round((performance.now() - stats.t0) / 1000) }), flags: Object.assign({}, flags), unlocked: Object.assign({}, unlocked),
+    P: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.yaw), r2(P.hp), r2(P.food), r2(P.sta), P.cave ? P.cave.id : null],
+    sq: SQ.map(q => [q.st, q.base || 0]), route: route.map(p => [r2(p.x), r2(p.z)]),
+    fire: fire.visible ? [r2(fire.position.x), r2(fire.position.z)] : null, shelter: shelter.visible ? [r2(shelter.position.x), r2(shelter.position.z), r2(shelter.rotation.y)] : null,
+    gen: Object.keys(GEN).filter(k => GEN[k].dead), eggs: eggs.map(e => e.dead), blocks: blocks.map(b => b.on),
+    npcs: npcs.map(n => [n.visible, r2(n.position.x), r2(n.position.z), r2(n.rotation.y), n.userData.ex.visible, n.userData.sit || 0]),
+    tribals: tribals.map(w => [w.st, r2(w.g.position.x), r2(w.g.position.z), Math.round(w.hp), r2(w.home.x), r2(w.home.z), w.g.visible]),
+    structs: structs.map(s => [s.dead, Math.round(s.hp)]), loots: loots.map(l => l.taken), cars: cars.map(c => c.taken), cat: cat.visible,
+    storm: [storm.on, r2(storm.t), r2(storm.next)] };
+}
+function saveGame(manual) {
+  const fail = m => { if (manual) { toast(m, true); const b = $('saveBtn'); if (b) b.textContent = m; } else pendingSave = true; return false; };
+  if (state !== 'play' || dlg || cineQ || chapT > 0) return fail('Ahora no se puede guardar');
+  if (aliens.some(a => !a.dead && !a.flee && a.g.position.distanceTo(P.pos) < 22)) return fail('No puedes guardar con robots cerca');
+  const d = snapshot(), js = JSON.stringify(d); saveData = d; let ok = false;
+  try { localStorage.setItem(SKEY, js); ok = true; } catch (e) {}
+  if (cloudDoc) { ok = true; cloudDoc.set({ json: js, when: d.when }).then(() => {}, () => {}); }
+  pendingSave = false; saveT = 0; showContinue();
+  if (!ok) return fail('Este navegador no deja guardar');
+  if (manual) { const b = $('saveBtn'); if (b) b.textContent = 'Partida guardada ✓'; } else toast('Progreso guardado');
+  return true;
+}
+function placeFireAt(x, z) { fire.position.set(x, baseH(x, z), z); fire.visible = true; fireCol.x = x; fireCol.z = z; fireCol.on = true; fireLight.position.set(x, fire.position.y + 1.5, z); }
+function placeShelterAt(x, z, rot) {
+  shelter.position.set(x, baseH(x, z), z); shelter.rotation.y = rot; shelter.visible = true; shelter.updateMatrixWorld(true);
+  [[-1.4, -1.1], [1.4, -1.1], [-1.4, 1.1], [1.4, 1.1]].forEach(([lx, lz], i) => { const w = shelter.localToWorld(new V3(lx, 0, lz)); Object.assign(shelterCols[i], { x: w.x, z: w.z, on: true }); });
+  shelterInt.pos.set(x, shelter.position.y + 1, z);
+}
+function derivePlacements() {
+  if (reached('pick')) { tomas.visible = true; placeNPC(tomas, C.x + 5, C.z + 8); }
+  if (reached('nico')) { nico.visible = true; prints.visible = true; if (reached('shelter')) placeNPC(nico, C.x - 2, C.z + 11); else { placeNPC(nico, VILLAGE.x + 3, VILLAGE.z - 6); if (!reached('chief')) sitNPC(nico, 'sit'); } }
+  if (reached('raid')) { yara.userData.ex.visible = false; tribals.forEach(w => { w.st = 'idle'; sitNPC(w.g, null); placeNPC(w.g, w.home.x, w.home.z); }); }
+}
+const MRESUME = {
+  raid: () => { tribals.forEach(w => { if (w.st === 'yield') sitNPC(w.g, null); w.st = 'ally'; }); for (let i = Math.min(6, stats.raidK); i < 6; i++) { const a = i / 6 * 6.283; spawnAlien(VILLAGE.x + Math.cos(a) * 26, VILLAGE.z + Math.sin(a) * 26, 0, 4, { stay: true, raid: true }); } },
+  ambush: () => { for (let i = Math.min(5, stats.ambK); i < 5; i++) spawnAlien(P.pos.x, P.pos.z, 10, 16, { stay: true, amb: true }); },
+  c3wake: () => { if (!flags.inCity) toCity(); },
+  c3patrol: () => spawnPatrol(6 - Math.min(6, stats.patK || 0)),
+  c3jam: () => { if (!jammer.dead) jamBoss = spawnJamBoss(); },
+  c3dock: () => { if (!flags.dockStarted) cineDock(); },
+  tower: () => { towerG.visible = true; towerCol.on = !towerS.dead; }
+};
+function resetWorld() {
+  for (const a of aliens) scene.remove(a.g); aliens.length = 0; boss = null;
+}
+function loadGame(d) {
+  $('start').classList.remove('on'); resetWorld();
+  impacted = true; placeWreck(); shuttle.visible = true; fighters.forEach(f => f.visible = false); lasers.forEach(l => l.visible = false);
+  mi = clamp(d.mi || 0, 0, MQ.length - 1); killBase = d.killBase || 0; rescueT = d.rescueT || 0; stormT = d.stormT || 0; dockT = d.dockT || 0; hour = d.hour || 8; nightFall = !!d.nightFall; track = d.track || 'main'; lampOn = !!d.lampOn;
+  for (const k in inv) inv[k] = 0; Object.assign(inv, d.inv || {}); Object.assign(eq, d.eq || {}); Object.assign(stats, d.stats || {}); stats.t0 = performance.now() - ((d.stats && d.stats.play) || 0) * 1000;
+  for (const k in flags) delete flags[k]; Object.assign(flags, d.flags || {}); for (const k in flags) if (k.startsWith('g_')) delete flags[k];
+  Object.assign(unlocked, d.unlocked || {}); mapFogDirty = true;
+  for (const k of d.gen || []) { const G = GEN[k]; if (G) { G.dead = true; G.core.visible = G.rg.visible = G.fence.visible = false; } }
+  (d.sq || []).forEach((s, i) => { if (SQ[i]) { SQ[i].st = s[0]; SQ[i].base = s[1]; } });
+  for (const q of SQ) if (q.st !== 'hidden') {
+    if (q.id === 'caps') { capsule.visible = true; capsule.position.copy(CAPS); capsule.rotation.z = .15; capsCol.on = true; }
+    if (q.id === 'nest') nest.visible = true;
+    if (q.id === 'sentinel' && q.st !== 'done' && !flags.inCity) boss = spawnAlien(SENT.x, SENT.z, 0, 3, { boss: true });
+    if (q.id === 'alpha' && q.st === 'active' && !flags.inCity) spawnAlpha();
+  }
+  (d.eggs || []).forEach((dead, i) => { if (dead && eggs[i]) { eggs[i].dead = true; eggs[i].m.visible = false; } });
+  (d.blocks || []).forEach((on, i) => { const b = blocks[i]; if (b) { b.on = on; b.g.visible = on; b.cols.forEach(c => c.on = on); } });
+  crate.visible = !flags.kit; crateCol.on = crate.visible;
+  for (const k in partObjs) partObjs[k].visible = !flags['part_' + k];
+  if (d.fire) placeFireAt(d.fire[0], d.fire[1]); if (d.shelter) placeShelterAt(d.shelter[0], d.shelter[1], d.shelter[2]);
+  if (flags.beacon) { beacon.visible = true; addCol(BEACON.x, BEACON.z, 1.3); beaconLight.position.set(BEACON.x, BEACON.y + 6, BEACON.z); }
+  ring.visible = at('beacon') && !flags.beacon;
+  if (reached('tower')) { towerG.visible = true; towerCol.on = true; }
+  (d.structs || []).forEach((s, i) => { const st = structs[i]; if (!st) return; st.hp = s[1] || st.max; if (s[0] && !st.dead) { st.dead = true; st.hp = 0; st.die(true); } });
+  (d.loots || []).forEach((t, i) => { if (t && loots[i]) { loots[i].taken = true; loots[i].g.visible = false; } });
+  (d.cars || []).forEach((t, i) => { if (t && cars[i]) cars[i].taken = true; });
+  if (d.cat === false) cat.visible = false;
+  if (flags.inCity) enterCityWorld(true);
+  if (d.npcs) d.npcs.forEach((s, i) => { const n = npcs[i]; if (!n) return; n.visible = s[0]; placeNPC(n, s[1], s[2]); n.rotation.y = s[3]; n.userData.ex.visible = s[4]; sitNPC(n, s[5] || null); });
+  else derivePlacements();
+  (d.tribals || []).forEach((s, i) => { const w = tribals[i]; if (!w) return; w.st = s[0]; placeNPC(w.g, s[1], s[2]); w.hp = s[3]; w.home.set(s[4], 0, s[5]); w.g.visible = s[6]; sitNPC(w.g, w.st === 'yield' ? 'yield' : null); });
+  if (d.storm && !flags.inCity) { storm.on = d.storm[0]; storm.t = d.storm[1]; storm.next = d.storm[2]; storm.k = storm.on ? 1 : 0; }
+  route.length = 0; (d.route || []).forEach(([x, z]) => route.push({ x, z })); syncRoute();
+  if (d.P) { const p = d.P; P.pos.set(p[0], p[1], p[2]); P.yaw = p[3]; P.hp = p[4]; P.food = p[5]; P.sta = p[6]; if (p[7] && caves[p[7]]) { const cv = caves[p[7]]; P.cave = cv; setCaveVis(cv); caveLight.position.set(cv.c.x, cv.c.y + 7, cv.c.z); caveLight.color.set(cv.def.light); } }
+  P.pitch = 0; P.vy = 0; if (!P.cave) P.pos.y = groundAt(P.pos.x, P.pos.z);
+  state = 'play'; $('cine').classList.remove('on'); $('fade').style.transition = 'none'; $('fade').style.opacity = 0; $('hud').classList.add('on'); held.visible = true; hudDirty = true; renderHud();
+  const r = MQ[mi] && MRESUME[MQ[mi].id]; if (r) r();
+  unlockSides(); pendingSave = false; saveT = 0;
+}
+function startChapter(n) {
+  const fl = { talk0: 1, kit: 1, fire: 1, spear: 1, talkT: 1, cv_bosque: 1, caveIn: 1, villageSeen: 1, talkY: 1 };
+  const d = { mi: MIDX.raid, hour: 10, inv: { axe: 1, spear: 1, pick: 1, lamp: 1, bandage: 2, wood: 6, stone: 4, fiber: 4, rope: 1, cooked: 2, berries: 3 }, eq: { weapon: 'spear', body: null, acc: 'lamp' }, stats: { day: 3, yield: 3, ingots: 2, kills: 6, ores: 6 }, flags: fl,
+    unlocked: { bosque: true, selva: true, desierto: false, pantano: false, montanas: false }, gen: ['selva'], P: [VILLAGE.x - 12, VILLAGE.y, VILLAGE.z + 4, Math.PI / 2, 100, 90, 100, null] };
+  if (n === 3) {
+    Object.assign(fl, { part_selva: 1, part_desierto: 1, part_montanas: 1, radio: 1, empMade: 1, beacon: 1, stormStarted: 1, rescueStarted: 1, towerDown: 1, cv_montanas: 1, shelterDone: 1 });
+    d.mi = MIDX.c3wake; d.inv = { axe: 1, spear: 1, ironpick: 1, bow: 1, arrow: 15, sword: 1, lamp: 1, coat: 1, copperarmor: 1, emp: 1, bandage: 3, cooked: 3, wood: 4, stone: 4, scrap: 2, berries: 2 };
+    d.eq = { weapon: 'sword', body: 'copperarmor', acc: 'lamp' }; d.stats = { day: 8, yield: 3, ingots: 4, kills: 40, ores: 20, trees: 30 };
+    d.unlocked = { bosque: true, selva: true, desierto: true, pantano: false, montanas: true }; d.gen = ['selva', 'desierto', 'montanas']; d.structs = structs.map(s => [s === towerS, 0]);
+  }
+  loadGame(d);
+  if (n === 2) { showChapter(CHAPTERS[1]); setTimeout(() => { if (at('raid') && state === 'play') cineRaid(); }, 4300); }
+  else toCity();
+}
+function spawnAlpha() {
+  if (alphaWolf && !alphaWolf.dead) return; alphaWolf = makeAnimal('wolf', ALPHA.x, ALPHA.z);
+  Object.assign(alphaWolf, { hp: 120, dmg: 13, agg: 24, night: false, n: 'Lobo alfa', alpha: true, run: 8.6, rr: 1.1, h: 1.1 }); alphaWolf.g.scale.setScalar(1.6);
+  const t = label('Lobo alfa', '#ffb347', 2.6); t.position.y = 1.6; alphaWolf.g.add(t);
+}
+
+// ---------- Mapa de la ciudad ----------
+const CMW = 130, mapCity = document.createElement('canvas'); mapCity.width = mapCity.height = MB;
+function buildCityMap() {
+  const x = mapCity.getContext('2d'), img = x.createImageData(MB, MB), c = new THREE.Color();
+  const cols = { road: 0x3a3b3d, walk: 0x8a8780, plaza: 0x6e7060, port: 0x77746d, pier: 0x8a6a44, out: 0x4e4a44, sea: 0x163e4c };
+  for (let j = 0; j < MB; j++) for (let i = 0; i < MB; i++) { c.set(cols[cityCell(i / MB * CMW * 2 - CMW, j / MB * CMW * 2 - CMW)]); const k = (j * MB + i) * 4; img.data[k] = c.r * 255; img.data[k + 1] = c.g * 255; img.data[k + 2] = c.b * 255; img.data[k + 3] = 255; }
+  x.putImageData(img, 0, 0); const s = MB / (CMW * 2);
+  for (const b of boxes) { x.fillStyle = b.hw < 2.2 && b.hd < 2.2 ? 'rgba(120,60,40,.9)' : 'rgba(36,34,32,.95)'; x.fillRect((b.x - b.hw - CITY.x + CMW) * s, (b.z - b.hd - CITY.z + CMW) * s, b.hw * 2 * s, b.hd * 2 * s); }
+}
+const mapReg = () => cityG.visible ? { x: CITY.x, z: CITY.z, w: CMW, img: mapCity, city: true } : { x: 0, z: 0, w: MAPW, img: mapBase, city: false };
+
 // ---------- Bucle principal ----------
 let vig = 0, shake = 0, spawnT = 3, smokeT = 0, cullT = 0, lastT = performance.now(), fenceTip = 0, deepTip = 0;
 function pushOut(x, z, r) { const dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m && d > 1e-4) { P.pos.x = x + dx / d * m; P.pos.z = z + dz / d * m; } }
-function fenceBlocks(x, z) { if (Math.hypot(x, z) < CR - .8) return false; const zi = zoneAt(x, z); return zi > 0 && !unlocked[ZONES[zi].id]; }
+function fenceBlocks(x, z) { if (Math.hypot(x, z) < CR - .8) return false; const zi = zoneAt(x, z); return zi > 0 && zi < 5 && !unlocked[ZONES[zi].id]; }
 function updPlayer(dt) {
   const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const moving = (fwd || str) && !dlg, gy = P.cave ? 0 : H(P.pos.x, P.pos.z), inWater = !P.cave && gy < SEA + .15;
@@ -1761,13 +2546,15 @@ function updPlayer(dt) {
     const l = Math.hypot(fwd, str), sx = Math.sin(P.yaw), cz = Math.cos(P.yaw);
     const nx = P.pos.x + (-sx * fwd + cz * str) / l * sp * dt, nz = P.pos.z + (-cz * fwd - sx * str) / l * sp * dt;
     if (P.cave) { const cv = P.cave; if (caveInside(cv, nx, nz)) { P.pos.x = nx; P.pos.z = nz; } else if (caveInside(cv, nx, P.pos.z)) P.pos.x = nx; else if (caveInside(cv, P.pos.x, nz)) P.pos.z = nz; }
-    else if (H(nx, nz) < SEA - 1.3) { if (performance.now() - deepTip > 4000) { deepTip = performance.now(); toast('El agua es demasiado profunda. No puedes dejar la isla.'); } }
+    else if (H(nx, nz) < SEA - 1.3) { if (performance.now() - deepTip > 4000) { deepTip = performance.now(); toast(cityG.visible ? 'El agua del puerto es demasiado profunda.' : 'El agua es demasiado profunda. No puedes dejar la isla.'); } }
+    else if (cityG.visible && (Math.abs(nx - CITY.x) > 100 || nz - CITY.z < -100)) { if (performance.now() - fenceTip > 3500) { fenceTip = performance.now(); toast('Escombros y vallas robot cierran la ciudad.', true); } }
     else if (fenceBlocks(nx, nz)) { if (performance.now() - fenceTip > 3500) { fenceTip = performance.now(); toast('Valla de energía robot. Destruye su generador para pasar (mira el mapa).', true); tone(120, .2, 'sawtooth', .05); } }
     else { P.pos.x = nx; P.pos.z = nz; }
     P.bob += dt * (sprint ? 14 : 9);
   }
   if (sprint) P.sta = Math.max(0, P.sta - dt * 22); else P.sta = Math.min(100, P.sta + dt * (moving ? 10 : 18) * (P.zone === 2 && eq.acc !== 'canteen' ? .5 : 1));
   for (const c of colliders) { if (!c.on) continue; const ddx = P.pos.x - c.x, ddz = P.pos.z - c.z; if (Math.abs(ddx) > 6 || Math.abs(ddz) > 6) continue; const d = Math.hypot(ddx, ddz), m = c.r + .35; if (d < m && d > 1e-4) { P.pos.x = c.x + ddx / d * m; P.pos.z = c.z + ddz / d * m; } }
+  if (cityG.visible) for (const b of boxes) { if (!b.on) continue; const dx = P.pos.x - b.x, dz = P.pos.z - b.z, ex = b.hw + .35, ez = b.hd + .35; if (Math.abs(dx) < ex && Math.abs(dz) < ez) { if (ex - Math.abs(dx) < ez - Math.abs(dz)) P.pos.x = b.x + (dx < 0 ? -ex : ex); else P.pos.z = b.z + (dz < 0 ? -ez : ez); } }
   // robots y animales grandes también son sólidos
   for (const a of aliens) if (!a.dead) pushOut(a.g.position.x, a.g.position.z, .45 * a.sc);
   for (const a of animals) if (!a.dead && a.rr >= .7) pushOut(a.g.position.x, a.g.position.z, a.rr * .65 * a.g.scale.x);
@@ -1793,13 +2580,17 @@ function updPlayer(dt) {
 }
 function guards(key, pos, n, radius = 32) { if (flags['g_' + key] || pos.distanceTo(P.pos) > radius) return; flags['g_' + key] = true; for (let i = 0; i < n; i++) spawnAlien(pos.x, pos.z, 4, 9, { stay: true }); toast('¡Hay robots custodiando la zona!', true); }
 function updAliens(dt) {
-  const want = at('rescue') ? 8 : at('storm') ? 5 : at('night') ? 4 : (isNight() && reached('spear')) || (storm.on && reached('partE')) ? 4 : 0;
+  const city = inCity();
+  const want = city ? (at('c3dock') ? 9 : at('c3patrol') || at('c3jam') ? 1 : isNight() ? 5 : 3) : at('rescue') ? 8 : at('storm') ? 5 : at('night') ? 4 : (isNight() && reached('spear')) || (storm.on && reached('partE')) ? 4 : 0;
   spawnT -= dt; const alive = aliens.filter(a => !a.dead && !a.flee && !a.stay).length;
-  if (state === 'play' && !P.cave && alive < want && spawnT <= 0) { const c = at('rescue') ? BEACON : P.pos; spawnAlien(c.x, c.z, at('rescue') ? 22 : 28, at('rescue') ? 34 : 44); spawnT = at('rescue') ? 2 : 4.5; }
-  const day = !isNight() && !at('night') && !at('rescue') && !storm.on;
+  if (state === 'play' && !P.cave && alive < want && spawnT <= 0 && city) { const dk = at('c3dock'); spawnAlien(dk ? DOCK.x : P.pos.x, dk ? DOCK.z - 46 : P.pos.z, dk ? 0 : 30, dk ? 24 : 46); spawnT = dk ? 1.8 : 6; }
+  else if (state === 'play' && !P.cave && alive < want && spawnT <= 0) { const c = at('rescue') ? BEACON : P.pos; spawnAlien(c.x, c.z, at('rescue') ? 22 : 28, at('rescue') ? 34 : 44); spawnT = at('rescue') ? 2 : 4.5; }
+  const day = !city && !isNight() && !at('night') && !at('rescue') && !storm.on;
   for (const k in GEN) if (!GEN[k].dead && reached('tomas')) guards('gen' + k, GEN[k].pos, 3);
   for (const k in PARTS) if (k !== 'montanas' && partObjs[k].visible && unlocked[k]) guards('part' + k, PARTS[k], 3);
   if (P.cave === caves.montanas) guards('icecave', caves.montanas.c, 3, 60);
+  if (city) { if (reached('c3food') && !reached('c3patrol')) guards('super', SUPER, 3, 30); if (at('c3fuel')) guards('gas', GAS, 4, 34); if (at('c3jam') && !jammer.dead) guards('jam', JAM, 3, 45); if (sq('armory').st === 'active') guards('police', POLICE, 4, 30); }
+  else if (at('tower') && !towerS.dead) guards('tower', TOWER, 4, 45);
   if (P.cave === caves.bosque && at('mine') && inv.iron >= 4 && inv.coal >= 2 && !flags.caveIn && P.pos.distanceTo(caves.bosque.exitP) > 8) caveIn(caves.bosque);
   const nq = sq('nest'); if (nq.st === 'active') guards('nest', NEST, 3, 35);
   if (nq.st === 'active' && eggs.every(e => e.dead)) { nq.st = 'ret'; toast('Fábrica destruida. Vuelve con Sofía.'); hudDirty = true; }
@@ -1814,12 +2605,15 @@ function updAliens(dt) {
     let mx = 0, mz = 0;
     if (a.flee) { a.flee += dt; mx = -dx / d; mz = -dz / d; if (a.flee > 9 || d > 70) { scene.remove(g); aliens.splice(i, 1); continue; } }
     else if (a.boss && d > 26) { const hx = a.home.x - g.position.x, hz = a.home.z - g.position.z, hd = Math.hypot(hx, hz); if (hd > 2) { mx = hx / hd * .5; mz = hz / hd * .5; } }
+    else if (a.goal && d > 22) { const gx = a.goal.x - g.position.x, gz = a.goal.z - g.position.z, gd = Math.hypot(gx, gz); if (gd > 14) { mx = gx / gd; mz = gz / gd; } }
     else if (a.stay && !a.boss && d > 40) { mx = 0; mz = 0; }
     else if (d > 1.5 * a.sc) { mx = dx / d; mz = dz / d; }
     if (fire.visible && !a.flee && !a.boss) { const fx = g.position.x - fire.position.x, fz = g.position.z - fire.position.z, fd = Math.hypot(fx, fz); if (fd < 7.5) { mx = fx / fd; mz = fz / fd; } }
+    if (city && !a.flee && !a.boss) { const fx = g.position.x - METRO.x, fz = g.position.z - METRO.z, fd = Math.hypot(fx, fz); if (fd < 14) { mx = fx / fd; mz = fz / fd; } }
     for (const o of aliens) if (o !== a && !o.dead) { const ox = g.position.x - o.g.position.x, oz = g.position.z - o.g.position.z, od = Math.hypot(ox, oz); if (od < 1.2 && od > 0) { mx += ox / od * .6; mz += oz / od * .6; } }
     const sp = a.sp * (a.flee ? 1.4 : 1) * (at('rescue') ? 1.15 : 1), nx = g.position.x + mx * sp * dt, nz = g.position.z + mz * sp * dt;
-    const cvA = caveAt(nx, nz); if (cvA ? caveInside(cvA, nx, nz, .5) : H(nx, nz) > SEA - .8) { g.position.x = nx; g.position.z = nz; }
+    let bx = nx, bz = nz; if (city && boxHit(bx, bz, .5)) { if (!boxHit(bx, g.position.z, .5)) bz = g.position.z; else if (!boxHit(g.position.x, bz, .5)) bx = g.position.x; else { bx = g.position.x; bz = g.position.z; } }
+    const cvA = caveAt(bx, bz); if (cvA ? caveInside(cvA, bx, bz, .5) : H(bx, bz) > SEA - .8) { g.position.x = bx; g.position.z = bz; }
     g.position.y = cvA ? cvA.c.y : Math.max(H(g.position.x, g.position.z), SEA - .8);
     g.rotation.y = Math.atan2(mx || dx, mz || dz);
     const sw = (mx || mz) ? Math.sin(a.t * 11) * .6 : 0; a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -1 - sw * .5; a.arms[1].rotation.x = -1 + sw * .5;
@@ -1839,7 +2633,7 @@ function updWorld(dt, t) {
   for (const o of ores) if (!o.chunks.visible && (o.regrow -= dt) <= 0) o.chunks.visible = true;
   villageFlames.forEach((f, i) => f.scale.set(1, .8 + Math.sin(t * 12 + i * 2) * .25, 1));
   if (empT >= 0) { empT += dt; const sc = 1 + empT * 30; empRing.scale.set(sc, sc, sc); empRing.material.opacity = Math.max(0, .8 - empT * 1.6); if (empT > .5) { empT = -1; empRing.position.y = -99; } }
-  updArrows(dt);
+  updArrows(dt); updStructs(dt); updCity(dt, t);
   cullT -= dt; if (cullT < 0) { cullT = .3; const cx = camera.position.x, cz = camera.position.z, R2 = (state === 'menu' || state === 'intro' ? 400 : 190) ** 2; for (const o of cull) o.visible = (o.position.x - cx) ** 2 + (o.position.z - cz) ** 2 < R2; }
   smokeT -= dt; if (smokeT < 0 && state !== 'menu') { smokeT = .18; puff(_a.set(C.x + rand(-1, 1), H(C.x, C.z) + 2, C.z + rand(-1, 1)), 0x4a4a4a, rand(.25, .5), new V3(rand(-.3, .3) + .4, rand(1.5, 2.5), rand(-.3, .3)), 4, 1.8, 0, .3); }
   if (!fire.visible) fireLight.intensity = 0;
@@ -1862,9 +2656,9 @@ function updHud(dt) {
   $('mHp').style.width = P.hp + '%'; $('mFood').style.width = P.food + '%'; $('mSta').style.width = P.sta + '%';
   $('day').textContent = 'Día ' + stats.day; const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 6) * 10; $('hour').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${isNight() ? ' · noche' : ''}`;
   const q = MQ[mi];
-  if (q) { $('oN').textContent = `Historia ${mi + 1} de ${MQ.length}`; $('oT').textContent = q.t; $('oD').textContent = q.d; $('oP').textContent = q.p ? q.p() : ''; }
+  if (q && state !== 'ending') { const ch = chapAt(mi); $('oN').textContent = `Capítulo ${ch.n} · Misión ${mi - MIDX[ch.id] + 1} de ${chapEnd(ch) - MIDX[ch.id]}`; $('oT').textContent = q.t; $('oD').textContent = q.d; $('oP').textContent = q.p ? q.p() : ''; }
   else { $('oN').textContent = 'Final'; $('oT').textContent = '¡Sube al helicóptero!'; $('oD').textContent = ''; $('oP').textContent = ''; }
-  const sideHtml = SQ.filter(s => s.st === 'active' || s.st === 'ret').map(s => `<div><b>${s.n}${track === s.id ? ' · siguiendo' : ''}</b><br>${s.desc(s)}</div>`).join('');
+  const sideHtml = SQ.filter(s => (s.st === 'active' || s.st === 'ret') && here(s)).map(s => `<div><b>${s.n}${track === s.id ? ' · siguiendo' : ''}</b><br>${s.desc(s)}</div>`).join('');
   if ($('side').innerHTML !== sideHtml) $('side').innerHTML = sideHtml;
   const tt = trackedTarget(), wp = $('wp');
   if (tt && tt.p) { wp.className = tt.side ? 'side' : ''; placeMarker(wp, tt.p, Math.round(Math.hypot(tt.p.x - P.pos.x, tt.p.z - P.pos.z)) + ' m'); } else wp.style.display = 'none';
@@ -1872,7 +2666,7 @@ function updHud(dt) {
   let pr = '';
   if (!dlg) {
     const it = focusInteract(); if (it) pr = `[E] ${it.label()}`;
-    else { const w = WEAP[eq.weapon || 'hand'], tg = aimTarget(w.reach); if (tg && tg.kind === 'tree') pr = w.chop ? 'Clic: talar' : inv.axe ? 'Equipa el hacha (2)' : 'Necesitas un hacha'; else if (tg && tg.kind === 'gen') pr = `Generador ${Math.ceil(tg.o.hp)}/${tg.o.max} · clic para golpear`; else if (tg && tg.kind === 'alien' && tg.o.boss) pr = `Centinela ${Math.ceil(tg.o.hp)}/${tg.o.max}`; }
+    else { const w = WEAP[eq.weapon || 'hand'], tg = aimTarget(w.reach); if (tg && tg.kind === 'tree') pr = w.chop ? 'Clic: talar' : inv.axe ? 'Equipa el hacha (2)' : 'Necesitas un hacha'; else if (tg && tg.kind === 'gen') pr = `Generador ${Math.ceil(tg.o.hp)}/${tg.o.max} · clic para golpear`; else if (tg && tg.kind === 'alien' && tg.o.boss) pr = `Centinela ${Math.ceil(tg.o.hp)}/${tg.o.max}`; else if (tg && tg.kind === 'struct') pr = `${tg.o.n} ${Math.ceil(tg.o.hp)}/${tg.o.max} · clic para golpear`; }
   }
   if (P.food < 20 && !pr) pr = 'Tienes hambre: pulsa F para comer';
   $('prompt').textContent = pr;
@@ -1891,14 +2685,23 @@ function frame(now) {
     shake = Math.max(0, shake - dt);
     if (state === 'play' && at('rescue') && !dlg) rescueT -= dt;
     if (state === 'play' && at('storm') && !dlg) stormT -= dt;
+    if (state === 'play' && at('c3dock') && !dlg) dockT -= dt;
+    if (state === 'play') { saveT += dt; if ((pendingSave && saveT > 2.5) || saveT > 180) saveGame(false); }
     updPlayer(dt); updStorm(dt); updDay(dt); updWeather(dt); updAliens(dt); updAnimals(dt, t); updTribe(dt, t); updWorld(dt, t); updParticles(dt); if (state === 'play') { checkMain(); unlockSides(); }
     if (state === 'ending') updEnding(dt);
     updHud(dt);
   } else if (uiOpen === 'map') drawMap();
+  if (chapT > 0) { chapT -= dt; if (chapT <= 0) $('chap').classList.remove('on'); }
+  updMusic(OPT.music ? musicMode() : null);
   renderer.render(scene, camera);
 }
-populate(); buildMapBase();
-$('go').addEventListener('click', () => { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } lock(); startIntro(); });
+populate(); buildMapBase(); buildCityMap();
+$('go').addEventListener('click', () => { audioStart(); lock(); startIntro(); });
+$('cont').addEventListener('click', () => { if (!saveData) return; audioStart(); lock(); try { loadGame(saveData); toast(`Partida cargada · Capítulo ${chapAt(mi).n}`); } catch (e) { console.error(e); toast('No se pudo cargar la partida'); } });
+$('chaps').addEventListener('click', () => { const l = $('chaplist'); l.style.display = l.style.display === 'flex' ? 'none' : 'flex'; });
+$('chaplist').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; const n = +b.dataset.ch; audioStart(); lock(); if (n === 1) startIntro(); else startChapter(n); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; OPT[b.dataset.opt] = !OPT[b.dataset.opt]; if (!OPT.voice) voice.stop(); saveOpt(); });
+$('saveBtn').addEventListener('click', () => saveGame(true));
 requestAnimationFrame(frame);
-if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip };
+if (location.hash === '#debug') window.dbg = { P, inv, flags, aliens, animals, GEN, npcs, tribals, caves, ores, storm, stats, VILLAGE, yara, nico, enterCave, startStorm, playCine, get state() { return state; }, get mi() { return MQ[mi] && MQ[mi].id; }, unlocked, unlockZone, SQ, H, zoneAt, PARTS, setMi: id => { mi = MIDX[id]; if (MSTART[id]) MSTART[id](); unlockSides(); hudDirty = true; }, setHour: h => hour = h, give, equip, towerS, jammer, miaS, structs, startChapter, toCity, saveGame, loadGame, snapshot, cityG, CITY, METRO, JAM, MIA, DOCK, voice, loots, cars, boxes, MQ, get cineQ() { return cineQ; }, get dockT() { return dockT; }, set dockT(v) { dockT = v; } };
 }
