@@ -138,10 +138,41 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
 #chaplist button{min-width:170px}
 .opts{display:flex;gap:8px;justify-content:center;margin-top:10px}
 .btn.sm2{padding:7px 14px;font-size:15px}
+body.touch .keys,body.touch #pause .keys{display:none}
+#tc{display:none;position:fixed;inset:0;pointer-events:none;z-index:30;user-select:none;-webkit-user-select:none}
+body.touch.tplay #tc{display:block}
+#joy{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:22px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);pointer-events:auto;touch-action:none}
+#joyK{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.6)}
+.tb{pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,14,12,.45);color:#fff;font:700 20px "Barlow Condensed";display:flex;align-items:center;justify-content:center;padding:0}
+.tb.on{background:rgba(255,138,60,.55)}
+.tb.xl{width:84px;height:84px;font-size:34px}.tb.mid{width:62px;height:62px;font-size:24px}.tb.sm{width:46px;height:46px;font-size:20px}
+#tbtns{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:18px;width:210px;height:200px}
+#tbtns [data-k=attack]{position:absolute;right:0;bottom:0}
+#tbtns [data-k=Space]{position:absolute;right:92px;bottom:0}
+#tbtns [data-k=KeyE]{position:absolute;right:12px;bottom:94px}
+#tbtns [data-k=weapon]{position:absolute;right:160px;bottom:6px}
+#tbtns [data-k=KeyF]{position:absolute;right:84px;bottom:76px}
+#tbtns [data-k=KeyH]{position:absolute;right:150px;bottom:62px}
+#tbtns [data-k=KeyG]{position:absolute;right:82px;bottom:132px}
+#tbtns [data-k=KeyL]{position:absolute;right:140px;bottom:116px}
+#ttop{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:10px}
+#tno{display:none;position:absolute;left:50%;bottom:120px;transform:translateX(160px);border-radius:10px;width:auto;height:44px;padding:0 16px;font-size:18px}
+body.tchoice #tno{display:flex}
+body.touch #stats{transform:scale(.72);transform-origin:top left;left:8px;top:8px}
+body.touch #obj{transform:scale(.72);transform-origin:top right;right:8px;top:8px}
+body.touch #side{transform:scale(.72);transform-origin:top right;right:8px;top:112px}
+body.touch #bar{transform:translateX(-50%) scale(.6);transform-origin:bottom center;bottom:6px}
+body.touch #res{display:none}
+body.touch #toasts{transform:translateX(-50%) scale(.7);transform-origin:top center}
+body.touch .big{max-height:96vh;width:96vw}
+body.touch #prompt{bottom:auto;top:58%}
+#rot{display:none}
+body.touch.portrait.tplay #rot{display:flex;position:fixed;inset:0;z-index:60;background:rgba(5,9,8,.92);color:#fff;align-items:center;justify-content:center;text-align:center;font:700 26px "Barlow Condensed";padding:30px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="rot">Gira el teléfono para jugar en horizontal ↻</div>
 
 <div id="start" class="ov on">
   <h1>Última Señal</h1>
@@ -158,7 +189,7 @@ kbd{font:600 13px Barlow;background:rgba(255,255,255,.1);border:1px solid rgba(2
     <div><kbd>I</kbd> inventario</div><div><kbd>M</kbd> mapa y rutas</div>
     <div><kbd>1–7</kbd> armas y herramientas</div><div><kbd>F</kbd> comer · <kbd>L</kbd> linterna</div><div><kbd>G</kbd> pulso EMP · <kbd>P</kbd> pausa</div><div><kbd>H</kbd> caballo: montar / bajar / silbar</div>
   </div>
-  <div class="warn">Necesita teclado y ratón. Se carga en unos segundos.</div>
+  <div class="warn">En computadora: teclado y ratón. En celular: controles táctiles (gira el teléfono). Se carga en unos segundos.</div>
 </div>
 
 <div id="chap"><div id="chN"></div><div id="chT"></div><div id="chS"></div></div>

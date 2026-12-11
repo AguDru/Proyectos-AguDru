@@ -1474,6 +1474,80 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('keyup', e => keys[e.code] = false);
+// ---------- Controles táctiles (solo celulares y tabletas) ----------
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const TM = { on: false, x: 0, y: 0, run: false };
+const pressKey = code => dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+const releaseKey = code => dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true }));
+function goFull() { if (!TOUCH) return; try { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (f && !document.fullscreenElement) { const r = f.call(d); if (r && r.catch) r.catch(() => {}); } if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }
+if (TOUCH) {
+  noLock = true; document.body.classList.add('touch');
+  if (!OPT_HQ_SET()) { try { const o = JSON.parse(localStorage.getItem('us_opt') || '{}'); if (o.hqUser === undefined) { o.hq = false; localStorage.setItem('us_opt', JSON.stringify(o)); } } catch (e) {} }
+  const tc = document.createElement('div'); tc.id = 'tc';
+  tc.innerHTML = `<div id="joy"><div id="joyK"></div></div>
+  <div id="tbtns">
+    <button data-k="attack" class="tb xl" aria-label="Atacar">⚔</button>
+    <button data-k="Space" class="tb mid" aria-label="Saltar">⤒</button>
+    <button data-k="KeyE" class="tb mid" aria-label="Usar">E</button>
+    <button data-k="weapon" class="tb sm" aria-label="Cambiar arma">⇄</button>
+    <button data-k="KeyF" class="tb sm" aria-label="Comer">🍖</button>
+    <button data-k="KeyH" class="tb sm" aria-label="Caballo">🐎</button>
+    <button data-k="KeyG" class="tb sm" aria-label="Pulso EMP">⚡</button>
+    <button data-k="KeyL" class="tb sm" aria-label="Linterna">🔦</button>
+  </div>
+  <div id="ttop"><button data-k="KeyI" class="tb sm" aria-label="Mochila">🎒</button><button data-k="KeyC" class="tb sm" aria-label="Fabricar">🔨</button><button data-k="KeyM" class="tb sm" aria-label="Mapa">🗺</button><button data-k="KeyP" class="tb sm" aria-label="Pausa">⏸</button></div>
+  <button id="tno" class="tb">Ahora no</button>`;
+  document.body.appendChild(tc);
+  const joy = $('joy'), knob = $('joyK'); let joyId = null, jx = 0, jy = 0;
+  const joyMove = (cx, cy) => { const R = joy.clientWidth / 2, dx = cx - jx, dy = cy - jy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / R); const nx = dx / d * k, ny = dy / d * k; knob.style.transform = `translate(${nx * R}px, ${ny * R}px)`; TM.on = k > .18; TM.x = nx; TM.y = -ny; TM.run = k > .93 && -ny > .6; };
+  joy.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; joyId = t.identifier; const r = joy.getBoundingClientRect(); jx = r.left + r.width / 2; jy = r.top + r.height / 2; joyMove(t.clientX, t.clientY); }, { passive: false });
+  joy.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyId) joyMove(t.clientX, t.clientY); }, { passive: false });
+  const joyEnd = e => { for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; TM.on = TM.run = false; TM.x = TM.y = 0; knob.style.transform = ''; } };
+  joy.addEventListener('touchend', joyEnd); joy.addEventListener('touchcancel', joyEnd);
+  // mirar: arrastrar sobre la pantalla
+  const looks = {};
+  canvas.addEventListener('touchstart', e => {
+    e.preventDefault();
+    if (state === 'intro' || state === 'cine') { pressKey('Enter'); return; }
+    if (dlg) { dlgNext(); return; }
+    for (const t of e.changedTouches) looks[t.identifier] = [t.clientX, t.clientY];
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    e.preventDefault(); if ((state !== 'play' && state !== 'ending') || uiOpen || paused()) return;
+    for (const t of e.changedTouches) { const l = looks[t.identifier]; if (!l) continue; P.yaw -= (t.clientX - l[0]) * .0052; P.pitch = clamp(P.pitch - (t.clientY - l[1]) * .0052, -1.45, 1.45); l[0] = t.clientX; l[1] = t.clientY; }
+  }, { passive: false });
+  const lookEnd = e => { for (const t of e.changedTouches) delete looks[t.identifier]; };
+  canvas.addEventListener('touchend', lookEnd); canvas.addEventListener('touchcancel', lookEnd);
+  // botones
+  const nextWeapon = () => { const h = HOT().filter(k => k === 'hand' || inv[k] > 0), i = h.indexOf(eq.weapon || 'hand'); equip(h[(i + 1) % h.length]); };
+  tc.querySelectorAll('[data-k]').forEach(b => {
+    const k = b.dataset.k;
+    b.addEventListener('touchstart', e => {
+      e.preventDefault(); e.stopPropagation(); b.classList.add('on');
+      if (dlg && (k === 'KeyE' || k === 'attack' || k === 'Space')) { dlgNext(); return; }
+      if (k === 'attack') { mouseDown = true; if (state === 'play' || state === 'ending') attack(); }
+      else if (k === 'Space') keys.Space = true;
+      else if (k === 'weapon') nextWeapon();
+      else pressKey(k);
+    }, { passive: false });
+    const up = e => { e.preventDefault(); b.classList.remove('on'); if (k === 'attack') mouseDown = false; else if (k === 'Space') keys.Space = false; };
+    b.addEventListener('touchend', up); b.addEventListener('touchcancel', up);
+  });
+  $('tno').addEventListener('touchstart', e => { e.preventDefault(); dlgNo(); }, { passive: false });
+  $('dlg').addEventListener('touchstart', e => { e.preventDefault(); if (dlg && !(dlg.choice && dlg.i === dlg.lines.length - 1 && e.target.id === 'tno')) dlgNext(); }, { passive: false });
+  $('cine').addEventListener('touchstart', e => { e.preventDefault(); pressKey('Enter'); }, { passive: false });
+  $('slots').addEventListener('touchstart', e => { const s = e.target.closest('[data-i]'); if (!s) return; e.preventDefault(); equip(HOT()[+s.dataset.i]); }, { passive: false });
+}
+function OPT_HQ_SET() { try { return JSON.parse(localStorage.getItem('us_opt') || '{}').hqUser !== undefined; } catch (e) { return false; } }
+// muestra u oculta los controles según el momento del juego
+function updTouchUI() {
+  if (!TOUCH) return;
+  const play = (state === 'play' || state === 'ending') && !uiOpen && !paused() && !$('dead').classList.contains('on');
+  document.body.classList.toggle('tplay', play);
+  document.body.classList.toggle('tchoice', !!(dlg && dlg.choice && dlg.i === dlg.lines.length - 1));
+  document.body.classList.toggle('portrait', innerHeight > innerWidth);
+}
+
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; });
 
 // ---------- Equipo, comida y fabricación ----------
@@ -1664,7 +1738,7 @@ let dlg = null;
 function say(lines, choice, cb) { dlg = { lines, i: 0, choice, cb }; showDlg(); }
 function showDlg() {
   const [w, t] = dlg.lines[dlg.i]; $('dW').textContent = w; $('dT').textContent = t; $('dlg').classList.add('on'); voice.say(w, t);
-  $('dH').innerHTML = dlg.i === dlg.lines.length - 1 && dlg.choice ? '<kbd>E</kbd> aceptar misión · <kbd>Q</kbd> ahora no' : '<kbd>E</kbd> o clic para continuar';
+  $('dH').innerHTML = dlg.i === dlg.lines.length - 1 && dlg.choice ? (TOUCH ? 'Toca para aceptar · botón «Ahora no» para rechazar' : '<kbd>E</kbd> aceptar misión · <kbd>Q</kbd> ahora no') : (TOUCH ? 'Toca para continuar' : '<kbd>E</kbd> o clic para continuar');
 }
 function dlgNext() { if (!dlg) return; if (dlg.i < dlg.lines.length - 1) { dlg.i++; showDlg(); return; } const d = dlg; dlg = null; voice.stop(); $('dlg').classList.remove('on'); if (d.choice) d.choice.yes(); if (d.cb) d.cb(); }
 function dlgNo() { if (!dlg || !dlg.choice || dlg.i < dlg.lines.length - 1) return; dlg = null; voice.stop(); $('dlg').classList.remove('on'); toast('Puedes volver cuando quieras.'); }
@@ -2155,7 +2229,7 @@ function renderHud() {
   const res = [['wood', '#9a6a3c', 'madera'], ['stone', '#9aa0a3', 'piedra'], ['fiber', '#c8bf5a', 'fibra'], ['berries', '#d8324a', 'bayas']].concat(inv.bow ? [['arrow', '#e8e0c8', 'flechas']] : [], inv.emp ? [['emp', '#6fe0ff', 'EMP (G)']] : []);
   $('res').innerHTML = res.map(([k, c, n]) => `<div><i style="background:${c}"></i>${inv[k]} ${n}</div>`).join('');
   if (eq.weapon && !inv[eq.weapon]) eq.weapon = null;
-  $('slots').innerHTML = HOT().map((k, i) => (k === 'hand' || inv[k] > 0) ? `<div class="slot panel has${(eq.weapon || 'hand') === k ? ' sel' : ''}"><span class="n">${i + 1}</span>${ico(k)}${WEAP[k].n}</div>` : '').join('');
+  $('slots').innerHTML = HOT().map((k, i) => (k === 'hand' || inv[k] > 0) ? `<div class="slot panel has${(eq.weapon || 'hand') === k ? ' sel' : ''}" data-i="${i}"><span class="n">${i + 1}</span>${ico(k)}${WEAP[k].n}</div>` : '').join('');
   for (const k in views) views[k].visible = (eq.weapon || 'hand') === k;
   if (uiOpen === 'pack') renderPack();
 }
@@ -2841,9 +2915,10 @@ let vig = 0, shake = 0, spawnT = 3, smokeT = 0, cullT = 0, lastT = performance.n
 function pushOut(x, z, r) { const dx = P.pos.x - x, dz = P.pos.z - z, d = Math.hypot(dx, dz), m = r + .35; if (d < m && d > 1e-4) { P.pos.x = x + dx / d * m; P.pos.z = z + dz / d * m; } }
 function fenceBlocks(x, z) { if (Math.hypot(x, z) < CR - .8) return false; const zi = zoneAt(x, z); return zi > 0 && zi < 5 && !unlocked[ZONES[zi].id]; }
 function updPlayer(dt) {
-  const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), str = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (TM.on) { fwd = TM.y; str = TM.x; }
   const moving = (fwd || str) && !dlg, gy = P.cave ? 0 : H(P.pos.x, P.pos.z), inWater = !P.cave && gy < SEA + .15;
-  const sprint = moving && (keys.ShiftLeft || keys.ShiftRight) && P.sta > 2 && fwd > 0;
+  const sprint = moving && (keys.ShiftLeft || keys.ShiftRight || TM.run) && P.sta > 2 && fwd > 0;
   let sp = sprint ? 8.6 : 4.8; if (P.ride) { sp = sprint ? 15.5 : 7.5; if (inWater) sp *= .6; } else if (eq.acc !== 'boots') { if (inWater) sp *= .55; if (P.zone === 3) sp *= .75; }
   if (P.ride) P.ride.rideSp = moving ? sp : 0;
   if (moving) {
@@ -2997,14 +3072,14 @@ function frame(now) {
     updHud(dt);
   } else if (uiOpen === 'map') drawMap();
   if (chapT > 0) { chapT -= dt; if (chapT <= 0) $('chap').classList.remove('on'); }
-  updMusic(OPT.music ? musicMode() : null); updSky(performance.now() / 1000); updShadows(dt); autoQuality(dt);
+  updTouchUI(); updMusic(OPT.music ? musicMode() : null); updSky(performance.now() / 1000); updShadows(dt); autoQuality(dt);
   renderer.render(scene, camera);
 }
 populate(); buildMapBase(); buildCityMap(); setQuality(OPT.hq);
-$('go').addEventListener('click', () => { audioStart(); lock(); startIntro(); });
-$('cont').addEventListener('click', () => { if (!saveData) return; audioStart(); lock(); try { loadGame(saveData); toast(`Partida cargada · Capítulo ${chapAt(mi).n}`); } catch (e) { console.error(e); toast('No se pudo cargar la partida'); } });
+$('go').addEventListener('click', () => { goFull(); audioStart(); lock(); startIntro(); });
+$('cont').addEventListener('click', () => { if (!saveData) return; goFull(); audioStart(); lock(); try { loadGame(saveData); toast(`Partida cargada · Capítulo ${chapAt(mi).n}`); } catch (e) { console.error(e); toast('No se pudo cargar la partida'); } });
 $('chaps').addEventListener('click', () => { const l = $('chaplist'); l.style.display = l.style.display === 'flex' ? 'none' : 'flex'; });
-$('chaplist').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; const n = +b.dataset.ch; audioStart(); lock(); if (n === 1) startIntro(); else startChapter(n); });
+$('chaplist').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (!b) return; const n = +b.dataset.ch; goFull(); audioStart(); lock(); if (n === 1) startIntro(); else startChapter(n); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-opt]'); if (!b) return; OPT[b.dataset.opt] = !OPT[b.dataset.opt]; if (!OPT.voice) voice.stop(); if (b.dataset.opt === 'hq') { OPT.hqUser = true; setQuality(OPT.hq); } saveOpt(); });
 $('saveBtn').addEventListener('click', () => saveGame(true));
 $('saveMenu').addEventListener('click', () => { const b = $('saveMenu'); if (saveGame(true, true)) { b.textContent = 'Guardado ✓ Volviendo al menú…'; setTimeout(() => location.reload(), 700); } else b.textContent = 'No se pudo guardar ahora'; });
