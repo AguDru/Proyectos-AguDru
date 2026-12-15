@@ -22,6 +22,35 @@ h1,h2,h3,.ru{font-family:"Russo One",Rubik,sans-serif;font-weight:400;margin:0}
 #title{background:radial-gradient(ellipse at center,rgba(10,5,22,.2),rgba(10,5,22,.82) 75%)}
 .logo{font-size:clamp(54px,12vw,140px);line-height:1;color:#fff;text-shadow:0 6px 0 var(--hot),0 12px 40px rgba(0,0,0,.6);letter-spacing:.02em}
 .logo b{color:var(--gold);font-weight:400}
+#home{justify-content:space-between;gap:10px;background:#120a26}
+#hbg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block}
+#home .logo{font-size:clamp(34px,6vw,64px);text-shadow:0 4px 0 var(--hot),0 8px 24px rgba(0,0,0,.6)}
+.htop,.hbot{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.htop .row{margin:0}
+.hmid{display:flex;align-items:flex-end;justify-content:center;gap:clamp(4px,2.5vw,36px);width:100%;flex:none}
+.pslot{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;box-shadow:none;padding:0;color:var(--ink);font:400 15px "Russo One"}
+.pslot canvas{width:clamp(64px,13vw,150px);height:clamp(64px,13vw,150px)}
+.pslot span{background:rgba(0,0,0,.45);border-radius:10px;padding:3px 10px;white-space:nowrap}
+.hero{display:flex;flex-direction:column;align-items:center;gap:4px}
+#hpv{width:clamp(150px,min(34vw,46vh),340px);height:clamp(150px,min(34vw,46vh),340px)}
+.ped{width:clamp(130px,26vw,280px);height:26px;margin-top:-30px;border-radius:50%;background:radial-gradient(ellipse,rgba(255,210,58,.55),rgba(255,59,78,.15) 60%,transparent 72%)}
+#hName{font:400 clamp(22px,3.4vw,34px) "Russo One"}
+#hInfo{margin:0;font-size:14px;color:#e6defc;text-align:center;background:rgba(10,5,22,.7);border-radius:10px;padding:4px 12px}
+.hbot .row{margin:0}
+.play{font:400 clamp(30px,5vw,50px) "Russo One";background:var(--gold);color:#1b1030;border-color:#fff3a8;box-shadow:0 8px 0 #a37d00;padding:12px clamp(28px,5vw,60px);border-radius:18px}
+.hero .cyc{background:rgba(10,5,22,.55);border-radius:14px;padding:2px 6px}
+@media (max-width:600px){.hbot{flex-direction:column-reverse}.hbot .row{justify-content:center}.play{width:100%}}
+@media (max-height:520px) and (orientation:landscape){#home{padding:8px 14px;gap:4px;justify-content:flex-start}#home .logo{font-size:30px}
+ .htop button,.hbot .row button,#goChars,.htop .seg button{padding:6px 12px;font-size:14px}
+ #hpv{width:min(140px,36vh);height:min(140px,36vh)}.pslot canvas{width:70px;height:70px}.pslot{font-size:12px}
+ .ped{margin-top:-16px;height:14px}#hInfo{display:none}#hName{font-size:20px}.hero .cyc button{padding:4px 10px}
+ .hbot{flex-wrap:nowrap}.hbot .row{flex-wrap:nowrap}.play{font-size:26px;padding:8px 26px}}
+.alt{background:#1fb5e8;border-color:#a8ecff;box-shadow:0 6px 0 #145b8c;color:#fff}
+.chGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.chc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px;border-radius:14px;font:400 15px Rubik}
+.chc b{font:400 18px "Russo One"}.chc small{color:var(--dim);font-size:13px}
+.chc.sel{outline:3px solid var(--gold)}
+.chc canvas{width:100px;height:100px}
 .tag{font-size:clamp(15px,2.2vw,20px);margin:12px 0 20px;text-align:center;text-shadow:0 2px 8px #000;max-width:760px}
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;width:min(900px,100%)}
 .game{border-radius:20px;padding:18px;text-align:center;border:3px solid rgba(255,255,255,.25);box-shadow:0 14px 40px rgba(0,0,0,.45)}
@@ -117,7 +146,26 @@ input.txt{font:400 28px "Russo One";text-transform:uppercase;letter-spacing:.15e
 <div id="race" hidden><canvas id="rc"></canvas><canvas id="rh"></canvas></div>
 <div id="loading" data-t="loading">Cargando…</div>
 
-<section class="scr on" id="title">
+<section class="scr on" id="home"><canvas id="hbg"></canvas>
+  <div class="htop"><h1 class="logo">WAR<b>.</b>FLY</h1>
+    <div class="row"><button id="goHelp" data-t="controls"></button><button id="mute"></button><span class="seg" id="langSeg"></span></div></div>
+  <div class="hmid">
+    <button class="pslot" data-ps="1"><canvas id="ps1" width="300" height="300"></canvas><span></span></button>
+    <div class="hero"><canvas id="hpv" width="400" height="400"></canvas><div class="ped"></div>
+      <div class="cyc"><button id="hPrev" aria-label="anterior">◀</button><span class="ru" id="hName"></span><button id="hNext" aria-label="siguiente">▶</button></div>
+      <p id="hInfo"></p><button id="goChars" data-t="changeCh"></button></div>
+    <button class="pslot" data-ps="2"><canvas id="ps2" width="300" height="300"></canvas><span></span></button>
+    <button class="pslot" data-ps="3"><canvas id="ps3" width="300" height="300"></canvas><span></span></button>
+  </div>
+  <div class="hbot">
+    <div class="row"><button class="alt" id="hGroup" data-t="mkGroup"></button><button id="hInvite" data-t="invite"></button><button id="hJoin" data-t="joinCode"></button></div>
+    <button class="play" id="hPlay" data-t="play"></button>
+  </div>
+</section>
+
+<section class="scr" id="chars"><div class="panel"><div class="head"><h2 data-t="pickCh"></h2><div class="row"><button data-go="home" data-t="back"></button></div></div><div class="chGrid" id="chGrid"></div></div></section>
+
+<section class="scr" id="title">
   <h1 class="logo">WAR<b>.</b>FLY</h1>
   <p class="tag" data-t="tag"></p>
   <div class="games">
@@ -126,8 +174,7 @@ input.txt{font:400 28px "Russo One";text-transform:uppercase;letter-spacing:.15e
     <div class="game g2"><h2 data-t="race"></h2><p data-t="raceD"></p>
       <div class="row"><button data-start="race:friends" data-t="friends"></button><button data-start="race:bots" data-t="bots"></button></div></div>
   </div>
-  <div class="row" style="margin-top:16px"><button id="goOnline" data-t="online"></button><button id="goHelp" data-t="controls"></button><button id="mute"></button></div>
-  <div class="row" style="margin-top:10px"><span class="seg" id="langSeg"></span></div>
+  <div class="row" style="margin-top:16px"><button data-go="home" data-t="back"></button><button id="goOnline" data-t="online"></button></div>
 </section>
 
 <section class="scr" id="help"><div class="card" style="max-width:940px" id="helpBox"></div></section>
@@ -182,19 +229,19 @@ const isTouch=(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>
 const LANG={
 es:{tag:'Peleas de plataformas y carreras en primera persona con 12 luchadores alados.',battles:'BATALLAS',battlesD:'Peleas de plataformas vistas de costado',race:'CARRERA',raceD:'Carrera en primera persona con obstáculos y disparos',friends:'Con amigos',bots:'Contra la máquina',online:'Invitar amigos online',controls:'Controles',back:'← Volver',toMaps:'Elegir mapa →',toTracks:'Elegir pista →',mapsT:'Elegí el mapa',tracksT:'Elegí la pista',fighters:'← Luchadores',fight:'¡A pelear!',go:'¡A correr!',weapon:'Arma',power:'Poder',speed:'Velocidad',jump:'Salto',weight:'Peso',damage:'Daño',hitDmg:'Daño por golpe',powDmg:'Daño del poder',heal:'cura 35',noDmg:'no hace daño',red:'Rojo',blue:'Azul',teamX:'Equipo {0} ⇄',humans:'Equipo Humanos',machine:'Equipo Máquina',dev_off:'Vacío',dev_k1:'Teclado 1',dev_k2:'Teclado 2',dev_g:'Mando {0}',dev_t1:'Táctil 1',dev_t2:'Táctil 2',dev_cpu:'CPU (bot)',dev_n:'Online {0}',empty:'Tocá arriba para sumar a alguien',cpuK:'Lo maneja la máquina',netK:'Juega desde su dispositivo',k1B:'A D · W salta · F ataca · G poder',k2B:'← → · ↑ salta · K ataca · L poder',gB:'Stick · A salta · X ataca · B poder',tB:'Joystick y botones en pantalla',k1R:'W S adelante y atrás · A D al costado · mouse mira · G salta · clic o F dispara',openClaude:'Abrir el juego en claude.ai',mouseHint:'Hacé clic para mirar con el mouse',k2R:'↑ ↓ adelante y atrás · ← → al costado · O P gira · L salta · K dispara',gR:'Stick · A salta · X dispara',tR:'Joystick: moverse y al costado · arrastrá el dedo en la pantalla para mirar',diff:'Dificultad',easy:'Fácil',normal:'Normal',hard:'Difícil',teams:'Equipos',hvm:'Humanos vs máquina',ffa:'Todos contra todos',byTeams:'Por equipos',mode:'Modo',lives:'Vidas',length:'Largo',short:'Corta',long:'Larga',w1:'Dos jugadores no pueden usar el mismo control.',w2:'Con amigos se juega de a 2 o más personas: sumá otro jugador.',w3:'Sumá al menos un jugador humano.',w4:'Sumá al menos un bot (CPU) para jugar contra la máquina.',w5:'Hacen falta al menos 2 luchadores.',w6:'Los dos equipos necesitan al menos un luchador.',pause:'Pausa',resume:'Seguir',restart:'Reiniciar',menu:'Menú',again:'Revancha',other:'Otro mapa',otherT:'Otra pista',fightersB:'Luchadores',draw:'¡Empate!',winH:'¡Ganaron los humanos!',winM:'Ganó la máquina',winT:'¡Ganó el equipo {0}!',winP:'¡Ganó {0} con {1}!',dmgDone:'{0} de daño',kos:'{0} KOs',kills:'{0} bajas',fin:'¡FIN!',ready:'¡YA!',powerRdy:'PODER',out:'FUERA',elim:'ELIMINADO',respawn:'Volvés en {0}',goal:'¡META!',time:'Tiempo',turbo:'TURBO',loading:'Cargando 3D…',loadErr:'No se pudo cargar el motor 3D. Revisá tu conexión e intentá de nuevo.',soundOn:'Sonido: sí',soundOff:'Sonido: no',dmgHud:'Daño',holdEsc:'Mantené Esc para salir',holdQuit:'Mantené para salir',rotate:'Girá el celular para jugar',jumpB:'Saltar',atkB:'Atacar',powB:'Poder',shootB:'Disparar',
  helpT:'Controles',helpB:'Batallas',helpR:'Carrera',helpTipB:'Bajale la vida a tus rivales o empujalos fuera del mapa: cuanto menos vida tienen, más lejos vuelan.',helpTipR:'Corré hasta la meta esquivando obstáculos. Saltá los pozos y las barras que giran. Si te eliminan, volvés al último punto de control.',helpPad:'Mandos: stick para moverse, A salta, X ataca o dispara, B poder, Start pausa.',helpTouch:'En el celular aparecen un joystick y botones en la pantalla.',helpPause:'La pausa (Esc) solo existe contra la máquina. Con amigos, mantené Esc para salir.',
- onT:'Jugar online',onD:'Creá una sala y pasale el código a tus amigos. Cada uno juega desde su compu o celular.',create:'Crear sala',join:'Unirse',codeP:'CÓDIGO',noRoom:'El juego online funciona cuando el juego está abierto en claude.ai. Tus amigos tienen que tener acceso: compartilo desde el botón Compartir.',connecting:'Conectando…',roomErr:'No se pudo conectar a la sala. Revisá el código.',yourCode:'Código de tu sala',copyInv:'Copiar invitación',copied:'¡Copiada! Mandásela a tus amigos.',invTxt:'¡Jugá WAR.FLY conmigo! Entrá a este link y te metés directo a mi sala: {0} (si no entra solo, el código es {1})',copyCode:'Copiar código',codeCopied:'¡Código copiado!',invLink:'Link de invitación (entra directo a tu sala):',joining:'Entrando a la sala {0}…',connected:'{0} amigos conectados',pickGame:'Elegí a qué juegan:',leave:'Salir de la sala',waitHost:'Conectado. Esperando que el anfitrión arranque…',noHost:'Esperando al anfitrión de la sala…',pickYou:'Elegí tu luchador',hostLeft:'El anfitrión se fue de la sala.',room:'Sala {0}',youTag:'vos',hostTag:'anfitrión',needAccess:'Tus amigos necesitan acceso al juego en claude.ai: compartilo desde el botón Compartir.'},
+ onT:'Jugar online',onD:'Creá una sala y pasale el código a tus amigos. Cada uno juega desde su compu o celular.',create:'Crear sala',join:'Unirse',codeP:'CÓDIGO',noRoom:'El juego online funciona cuando el juego está abierto en claude.ai. Tus amigos tienen que tener acceso: compartilo desde el botón Compartir.',connecting:'Conectando… puede tardar hasta un minuto, sobre todo en el celular. No cierres esta pantalla.',roomErr:'No se pudo conectar a la sala. Revisá el código.',yourCode:'Código de tu sala',copyInv:'Copiar invitación',copied:'¡Copiada! Mandásela a tus amigos.',invTxt:'¡Jugá WAR.FLY conmigo! Entrá a este link y te metés directo a mi sala: {0} (si no entra solo, el código es {1})',copyCode:'Copiar código',codeCopied:'¡Código copiado!',invLink:'Link de invitación (entra directo a tu sala):',joining:'Entrando a la sala {0}…',connected:'{0} amigos conectados',pickGame:'Elegí a qué juegan:',leave:'Salir de la sala',waitHost:'Conectado. Esperando que el anfitrión arranque…',noHost:'Esperando al anfitrión de la sala…',pickYou:'Elegí tu luchador',play:'JUGAR',mkGroup:'Crear grupo',invite:'Invitar amigos',joinCode:'Unirme con código',changeCh:'Ver todos los personajes',pickCh:'Elegí tu personaje',yourCh:'Tu personaje',inviteShort:'Invitar',hostShort:'Anfitrión',hostLeft:'El anfitrión se fue de la sala.',room:'Sala {0}',youTag:'vos',hostTag:'anfitrión',needAccess:'Tus amigos necesitan acceso al juego en claude.ai: compartilo desde el botón Compartir.'},
 en:{tag:'Platform brawls and first-person races with 12 winged fighters.',battles:'BATTLES',battlesD:'Side-view platform fights',race:'RACE',raceD:'First-person race with obstacles and shooting',friends:'With friends',bots:'Against the machine',online:'Invite friends online',controls:'Controls',back:'← Back',toMaps:'Choose map →',toTracks:'Choose track →',mapsT:'Choose the map',tracksT:'Choose the track',fighters:'← Fighters',fight:'Fight!',go:'Race!',weapon:'Weapon',power:'Power',speed:'Speed',jump:'Jump',weight:'Weight',damage:'Damage',hitDmg:'Damage per hit',powDmg:'Power damage',heal:'heals 35',noDmg:'no damage',red:'Red',blue:'Blue',teamX:'Team {0} ⇄',humans:'Team Humans',machine:'Team Machine',dev_off:'Empty',dev_k1:'Keyboard 1',dev_k2:'Keyboard 2',dev_g:'Gamepad {0}',dev_t1:'Touch 1',dev_t2:'Touch 2',dev_cpu:'CPU (bot)',dev_n:'Online {0}',empty:'Tap above to add someone',cpuK:'Controlled by the computer',netK:'Plays from their own device',k1B:'A D · W jump · F attack · G power',k2B:'← → · ↑ jump · K attack · L power',gB:'Stick · A jump · X attack · B power',tB:'On-screen joystick and buttons',k1R:'W S forward and back · A D sideways · mouse looks · G jump · click or F shoot',openClaude:'Open the game on claude.ai',mouseHint:'Click to look around with the mouse',k2R:'↑ ↓ forward and back · ← → sideways · O P turn · L jump · K shoot',gR:'Stick · A jump · X shoot',tR:'Joystick: move and strafe · drag your finger on the screen to look',diff:'Difficulty',easy:'Easy',normal:'Normal',hard:'Hard',teams:'Teams',hvm:'Humans vs machine',ffa:'Free for all',byTeams:'Teams',mode:'Mode',lives:'Lives',length:'Length',short:'Short',long:'Long',w1:"Two players can't use the same controller.",w2:'With friends you need 2 or more people: add another player.',w3:'Add at least one human player.',w4:'Add at least one bot (CPU) to play against the machine.',w5:'You need at least 2 fighters.',w6:'Both teams need at least one fighter.',pause:'Paused',resume:'Resume',restart:'Restart',menu:'Menu',again:'Rematch',other:'Another map',otherT:'Another track',fightersB:'Fighters',draw:'Draw!',winH:'Humans win!',winM:'The machine wins',winT:'Team {0} wins!',winP:'{0} wins with {1}!',dmgDone:'{0} damage',kos:'{0} KOs',kills:'{0} kills',fin:'GAME!',ready:'GO!',powerRdy:'POWER',out:'OUT',elim:'ELIMINATED',respawn:'Back in {0}',goal:'FINISH!',time:'Time',turbo:'TURBO',loading:'Loading 3D…',loadErr:"Couldn't load the 3D engine. Check your connection and try again.",soundOn:'Sound: on',soundOff:'Sound: off',dmgHud:'Dmg',holdEsc:'Hold Esc to quit',holdQuit:'Hold to quit',rotate:'Turn your phone sideways to play',jumpB:'Jump',atkB:'Attack',powB:'Power',shootB:'Shoot',
  helpT:'Controls',helpB:'Battles',helpR:'Race',helpTipB:'Lower your rivals’ health or knock them off the map: the less health they have, the farther they fly.',helpTipR:'Run to the finish dodging obstacles. Jump over pits and spinning bars. If you are eliminated you return to the last checkpoint.',helpPad:'Gamepads: stick to move, A jumps, X attacks or shoots, B power, Start pauses.',helpTouch:'On phones a joystick and buttons appear on screen.',helpPause:'Pause (Esc) only exists against the machine. With friends, hold Esc to quit.',
- onT:'Play online',onD:'Create a room and give the code to your friends. Everyone plays from their own computer or phone.',create:'Create room',join:'Join',codeP:'CODE',noRoom:'Online play works when the game is open on claude.ai. Your friends need access: share it with the Share button.',connecting:'Connecting…',roomErr:"Couldn't join the room. Check the code.",yourCode:'Your room code',copyInv:'Copy invite',copied:'Copied! Send it to your friends.',invTxt:'Play WAR.FLY with me! Open this link to go straight into my room: {0} (if it does not join by itself, the code is {1})',copyCode:'Copy code',codeCopied:'Code copied!',invLink:'Invite link (goes straight into your room):',joining:'Joining room {0}…',connected:'{0} friends connected',pickGame:'Choose what to play:',leave:'Leave room',waitHost:'Connected. Waiting for the host to start…',noHost:'Waiting for the room host…',pickYou:'Choose your fighter',hostLeft:'The host left the room.',room:'Room {0}',youTag:'you',hostTag:'host',needAccess:'Your friends need access to the game on claude.ai: share it with the Share button.'},
+ onT:'Play online',onD:'Create a room and give the code to your friends. Everyone plays from their own computer or phone.',create:'Create room',join:'Join',codeP:'CODE',noRoom:'Online play works when the game is open on claude.ai. Your friends need access: share it with the Share button.',connecting:'Connecting… it can take up to a minute, especially on phones. Keep this screen open.',roomErr:"Couldn't join the room. Check the code.",yourCode:'Your room code',copyInv:'Copy invite',copied:'Copied! Send it to your friends.',invTxt:'Play WAR.FLY with me! Open this link to go straight into my room: {0} (if it does not join by itself, the code is {1})',copyCode:'Copy code',codeCopied:'Code copied!',invLink:'Invite link (goes straight into your room):',joining:'Joining room {0}…',connected:'{0} friends connected',pickGame:'Choose what to play:',leave:'Leave room',waitHost:'Connected. Waiting for the host to start…',noHost:'Waiting for the room host…',pickYou:'Choose your fighter',play:'PLAY',mkGroup:'Create group',invite:'Invite friends',joinCode:'Join with code',changeCh:'See all characters',pickCh:'Choose your character',yourCh:'Your character',inviteShort:'Invite',hostShort:'Host',hostLeft:'The host left the room.',room:'Room {0}',youTag:'you',hostTag:'host',needAccess:'Your friends need access to the game on claude.ai: share it with the Share button.'},
 pt:{tag:'Lutas de plataforma e corridas em primeira pessoa com 12 lutadores alados.',battles:'BATALHAS',battlesD:'Lutas de plataforma vistas de lado',race:'CORRIDA',raceD:'Corrida em primeira pessoa com obstáculos e tiros',friends:'Com amigos',bots:'Contra a máquina',online:'Convidar amigos online',controls:'Controles',back:'← Voltar',toMaps:'Escolher mapa →',toTracks:'Escolher pista →',mapsT:'Escolha o mapa',tracksT:'Escolha a pista',fighters:'← Lutadores',fight:'Lutar!',go:'Correr!',weapon:'Arma',power:'Poder',speed:'Velocidade',jump:'Pulo',weight:'Peso',damage:'Dano',hitDmg:'Dano por golpe',powDmg:'Dano do poder',heal:'cura 35',noDmg:'sem dano',red:'Vermelho',blue:'Azul',teamX:'Equipe {0} ⇄',humans:'Equipe Humanos',machine:'Equipe Máquina',dev_off:'Vazio',dev_k1:'Teclado 1',dev_k2:'Teclado 2',dev_g:'Controle {0}',dev_t1:'Toque 1',dev_t2:'Toque 2',dev_cpu:'CPU (bot)',dev_n:'Online {0}',empty:'Toque acima para adicionar alguém',cpuK:'Controlado pela máquina',netK:'Joga do próprio aparelho',k1B:'A D · W pula · F ataca · G poder',k2B:'← → · ↑ pula · K ataca · L poder',gB:'Analógico · A pula · X ataca · B poder',tB:'Joystick e botões na tela',k1R:'W S frente e trás · A D para o lado · mouse olha · G pula · clique ou F atira',openClaude:'Abrir o jogo no claude.ai',mouseHint:'Clique para olhar com o mouse',k2R:'↑ ↓ frente e trás · ← → para o lado · O P vira · L pula · K atira',gR:'Analógico · A pula · X atira',tR:'Joystick: andar e ir para o lado · arraste o dedo na tela para olhar',diff:'Dificuldade',easy:'Fácil',normal:'Normal',hard:'Difícil',teams:'Equipes',hvm:'Humanos vs máquina',ffa:'Todos contra todos',byTeams:'Por equipes',mode:'Modo',lives:'Vidas',length:'Tamanho',short:'Curta',long:'Longa',w1:'Dois jogadores não podem usar o mesmo controle.',w2:'Com amigos são 2 ou mais pessoas: adicione outro jogador.',w3:'Adicione pelo menos um jogador humano.',w4:'Adicione pelo menos um bot (CPU) para jogar contra a máquina.',w5:'São necessários pelo menos 2 lutadores.',w6:'As duas equipes precisam de pelo menos um lutador.',pause:'Pausa',resume:'Continuar',restart:'Reiniciar',menu:'Menu',again:'Revanche',other:'Outro mapa',otherT:'Outra pista',fightersB:'Lutadores',draw:'Empate!',winH:'Os humanos venceram!',winM:'A máquina venceu',winT:'A equipe {0} venceu!',winP:'{0} venceu com {1}!',dmgDone:'{0} de dano',kos:'{0} KOs',kills:'{0} abates',fin:'FIM!',ready:'JÁ!',powerRdy:'PODER',out:'FORA',elim:'ELIMINADO',respawn:'Volta em {0}',goal:'CHEGADA!',time:'Tempo',turbo:'TURBO',loading:'Carregando 3D…',loadErr:'Não foi possível carregar o motor 3D. Verifique a conexão e tente de novo.',soundOn:'Som: sim',soundOff:'Som: não',dmgHud:'Dano',holdEsc:'Segure Esc para sair',holdQuit:'Segure para sair',rotate:'Vire o celular para jogar',jumpB:'Pular',atkB:'Atacar',powB:'Poder',shootB:'Atirar',
  helpT:'Controles',helpB:'Batalhas',helpR:'Corrida',helpTipB:'Tire a vida dos rivais ou jogue-os para fora do mapa: quanto menos vida, mais longe eles voam.',helpTipR:'Corra até a chegada desviando dos obstáculos. Pule os buracos e as barras que giram. Se for eliminado, volta ao último ponto de controle.',helpPad:'Controles: analógico para mover, A pula, X ataca ou atira, B poder, Start pausa.',helpTouch:'No celular aparecem um joystick e botões na tela.',helpPause:'A pausa (Esc) só existe contra a máquina. Com amigos, segure Esc para sair.',
- onT:'Jogar online',onD:'Crie uma sala e passe o código para seus amigos. Cada um joga do próprio computador ou celular.',create:'Criar sala',join:'Entrar',codeP:'CÓDIGO',noRoom:'O jogo online funciona quando o jogo está aberto no claude.ai. Seus amigos precisam de acesso: compartilhe pelo botão Compartilhar.',connecting:'Conectando…',roomErr:'Não foi possível entrar na sala. Verifique o código.',yourCode:'Código da sua sala',copyInv:'Copiar convite',copied:'Copiado! Mande para seus amigos.',invTxt:'Jogue WAR.FLY comigo! Abra este link para entrar direto na minha sala: {0} (se não entrar sozinho, o código é {1})',copyCode:'Copiar código',codeCopied:'Código copiado!',invLink:'Link de convite (entra direto na sua sala):',joining:'Entrando na sala {0}…',connected:'{0} amigos conectados',pickGame:'Escolha o que jogar:',leave:'Sair da sala',waitHost:'Conectado. Esperando o anfitrião começar…',noHost:'Esperando o anfitrião da sala…',pickYou:'Escolha seu lutador',hostLeft:'O anfitrião saiu da sala.',room:'Sala {0}',youTag:'você',hostTag:'anfitrião',needAccess:'Seus amigos precisam de acesso ao jogo no claude.ai: compartilhe pelo botão Compartilhar.'}
+ onT:'Jogar online',onD:'Crie uma sala e passe o código para seus amigos. Cada um joga do próprio computador ou celular.',create:'Criar sala',join:'Entrar',codeP:'CÓDIGO',noRoom:'O jogo online funciona quando o jogo está aberto no claude.ai. Seus amigos precisam de acesso: compartilhe pelo botão Compartilhar.',connecting:'Conectando… pode levar até um minuto, principalmente no celular. Não feche esta tela.',roomErr:'Não foi possível entrar na sala. Verifique o código.',yourCode:'Código da sua sala',copyInv:'Copiar convite',copied:'Copiado! Mande para seus amigos.',invTxt:'Jogue WAR.FLY comigo! Abra este link para entrar direto na minha sala: {0} (se não entrar sozinho, o código é {1})',copyCode:'Copiar código',codeCopied:'Código copiado!',invLink:'Link de convite (entra direto na sua sala):',joining:'Entrando na sala {0}…',connected:'{0} amigos conectados',pickGame:'Escolha o que jogar:',leave:'Sair da sala',waitHost:'Conectado. Esperando o anfitrião começar…',noHost:'Esperando o anfitrião da sala…',pickYou:'Escolha seu lutador',play:'JOGAR',mkGroup:'Criar grupo',invite:'Convidar amigos',joinCode:'Entrar com código',changeCh:'Ver todos os personagens',pickCh:'Escolha seu personagem',yourCh:'Seu personagem',inviteShort:'Convidar',hostShort:'Anfitrião',hostLeft:'O anfitrião saiu da sala.',room:'Sala {0}',youTag:'você',hostTag:'anfitrião',needAccess:'Seus amigos precisam de acesso ao jogo no claude.ai: compartilhe pelo botão Compartilhar.'}
 };
 let lang='es';try{const l=localStorage.getItem('warfly-lang');if(LANG[l])lang=l}catch(e){}
 function t(k,...a){let s=LANG[lang][k]??LANG.es[k]??k;a.forEach((v,i)=>s=s.replace('{'+i+'}',v));return s}
 const tx=o=>typeof o==='string'?o:(o[lang]||o.es);
 const ord=n=>lang==='en'?n+(['th','st','nd','rd'][(n%100>10&&n%100<14)?0:n%10<4?n%10:0]):n+'º';
-function applyLang(){document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+function applyLang(){document.documentElement.lang=lang;setTimeout(()=>{try{renderHome()}catch(e){}});document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
  $('langSeg').innerHTML=[['es','Español'],['en','English'],['pt','Português']].map(([k,n])=>`<button data-lang="${k}" class="${lang===k?'on':''}">${n}</button>`).join('');
  setMute(muted);$('tquit').textContent='✕ '+t('holdQuit');renderHelp()}
 $('langSeg').onclick=e=>{const b=e.target.closest('[data-lang]');if(!b)return;lang=b.dataset.lang;try{localStorage.setItem('warfly-lang',lang)}catch(x){}applyLang();if(scr==='lobby')renderLobby();if(scr==='online')renderOnline()};
@@ -203,7 +250,7 @@ function renderHelp(){$('helpBox').innerHTML=`<h2>${t('helpT')}</h2><div class="
  <div><h3>${t('dev_k2')}</h3><p><b>${t('helpB')}:</b> ${t('k2B')}</p><p><b>${t('helpR')}:</b> ${t('k2R')}</p></div>
  <div><h3>${t('dev_g','')}</h3><p>${t('helpPad')}</p><p>${t('helpTouch')}</p></div></div>
  <p><b>${t('helpB')}:</b> ${t('helpTipB')}</p><p><b>${t('helpR')}:</b> ${t('helpTipR')}</p><p>${t('helpPause')}</p>
- <button class="big" data-go="title">${t('back')}</button>`;bindGo($('helpBox'))}
+ <button class="big" data-go="home">${t('back')}</button>`;bindGo($('helpBox'))}
 
 /* ================= SONIDO Y MÚSICA ================= */
 let AC=null,muted=false;
@@ -481,44 +528,51 @@ function drawSolid(g,o,th,T,tt){
 /* ================= DIBUJO DEL LUCHADOR ================= */
 function drawFighter(g,ch,x,y,f,tt,s){
  g.save();g.translate(x,y);
- if(!s.air&&!s.fly){g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(0,0,16,4,0,0,7);g.fill()}
+ if(!s.air&&!s.fly){g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(0,0,13,3.5,0,0,7);g.fill()}
  g.scale(f,1);g.lineJoin='round';g.lineCap='round';
- const run=s.run?Math.sin(tt*.35):0,bob=s.run?Math.abs(Math.sin(tt*.35))*2:Math.sin(tt*.08);
- const fl=(s.air||s.fly)?Math.sin(tt*.7):Math.sin(tt*.1)*.3,OL='rgba(18,10,28,.6)';
- // alas con plumas
- for(const k of[0,1]){g.save();g.translate(-8,-38-bob);g.rotate(-.5-fl*.5-k*.4);
-  const wg=g.createLinearGradient(0,0,-36,0);wg.addColorStop(0,'rgba(255,255,255,.95)');wg.addColorStop(1,k?'rgba(255,255,255,.35)':'rgba(220,235,255,.6)');g.fillStyle=wg;
-  g.beginPath();g.moveTo(0,-4);g.quadraticCurveTo(-22,-14,-38,-4);g.lineTo(-30,0);g.lineTo(-36,4);g.lineTo(-26,5);g.lineTo(-30,9);g.quadraticCurveTo(-12,8,0,4);g.closePath();g.fill();g.strokeStyle=ch.a;g.lineWidth=1.5;g.stroke();g.restore()}
- // brazo de atrás
- const sw=s.run?run*.7:Math.sin(tt*.08)*.1;
- g.save();g.translate(-5,-37-bob);g.rotate(.2-sw);g.strokeStyle=OL;g.lineWidth=9;g.beginPath();g.moveTo(0,0);g.lineTo(0,15);g.stroke();g.strokeStyle=shade(ch.c,.65);g.lineWidth=6.5;g.stroke();g.fillStyle=shade(ch.c2,.8);circ(g,0,16,3.6);g.restore();
- // piernas con botas
- for(const[lx,r,dk]of[[-5,run,.55],[5,-run,.7]]){g.save();g.translate(lx,-18);g.rotate(s.air?.4*(lx>0?1:-1):r*.6);
-  g.strokeStyle=OL;g.lineWidth=9;g.beginPath();g.moveTo(0,0);g.lineTo(0,12);g.stroke();g.strokeStyle=shade(ch.c,dk);g.lineWidth=7;g.stroke();
-  g.fillStyle=shade(ch.a==='#26221a'?'#3a3530':ch.a,.75);g.beginPath();g.ellipse(2,15,6.5,4,0,0,7);g.fill();g.strokeStyle=OL;g.lineWidth=1.2;g.stroke();g.restore()}
- // torso redondeado con sombra
- const tg=g.createLinearGradient(-13,0,13,0);tg.addColorStop(0,shade(ch.c,.7));tg.addColorStop(.45,shade(ch.c,1.15));tg.addColorStop(1,shade(ch.c,.85));
- g.fillStyle=tg;g.beginPath();g.moveTo(-11,-43-bob);g.quadraticCurveTo(0,-47-bob,11,-43-bob);g.quadraticCurveTo(15,-30-bob,11,-17-bob);g.quadraticCurveTo(0,-13-bob,-11,-17-bob);g.quadraticCurveTo(-15,-30-bob,-11,-43-bob);g.fill();g.strokeStyle=OL;g.lineWidth=1.5;g.stroke();
- g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.ellipse(3,-35-bob,4,7,0,0,7);g.fill();
- g.fillStyle=ch.a;rr(g,-12,-22-bob,24,4,2);g.fillStyle='#ffe58a';g.fillRect(-2,-22-bob,4,4);
- if(ch.hat==='stinger'){g.fillStyle='#26221a';g.fillRect(-13,-36-bob,26,4);g.fillRect(-12,-29-bob,24,3)}
- // cuello y cabeza
- g.fillStyle=shade(ch.c2,.8);g.fillRect(-3,-45-bob,6,4);
- const hy=-54-bob,hg=g.createRadialGradient(3,hy-4,2,0,hy,13);hg.addColorStop(0,shade(ch.c2,1.15));hg.addColorStop(1,shade(ch.c2,.78));
- g.fillStyle=hg;g.beginPath();g.ellipse(0,hy,11.5,12.5,0,0,7);g.fill();g.strokeStyle=OL;g.lineWidth=1.4;g.stroke();
- g.fillStyle=shade(ch.c2,.7);g.beginPath();g.ellipse(-8,hy+1,2.5,3.5,0,0,7);g.fill();
- if(ch.hat==='crest'||ch.hat==='antenna'||ch.hat==='cap'){g.fillStyle=ch.a;rr(g,0,hy-5,12,8,4);g.fillStyle='rgba(255,255,255,.85)';g.fillRect(6,hy-3,4,2.5)}
- else{g.fillStyle='#fff';g.beginPath();g.ellipse(5,hy-2,2.6,3.4,0,0,7);g.ellipse(10.2,hy-2,2.1,3.2,0,0,7);g.fill();
-  g.fillStyle='#151020';circ(g,6,hy-1.6,1.5);circ(g,10.8,hy-1.6,1.3);g.strokeStyle='#151020';g.lineWidth=1.3;g.beginPath();g.moveTo(3,hy-7);g.lineTo(8,hy-6.2);g.moveTo(9,hy-6.2);g.lineTo(12,hy-7);g.stroke()}
- g.strokeStyle='rgba(60,20,20,.6)';g.lineWidth=1.2;g.beginPath();g.moveTo(6,hy+6);g.quadraticCurveTo(8.5,hy+7.5,10.5,hy+5.5);g.stroke();
- hat(g,ch,tt,bob);
- // brazo de adelante con arma
- const ax=4,ay=-33-bob;
- g.strokeStyle=OL;g.lineWidth=8.5;g.beginPath();g.moveTo(2,-39-bob);g.lineTo(ax+5,ay+1);g.stroke();g.strokeStyle=ch.c;g.lineWidth=6;g.stroke();
+ const ph=tt*.33,run=s.run?Math.sin(ph):0,bob=s.run?Math.abs(Math.cos(ph))*1.6:Math.sin(tt*.06)*.6;
+ const fl=(s.air||s.fly)?Math.sin(tt*.7):Math.sin(tt*.1)*.3,OL='rgba(12,8,18,.7)',skin=ch.c2,suit=ch.c,dk=shade(ch.c,.55),boot=shade(ch.a==='#26221a'?'#3a3530':ch.a,.45);
+ const limb=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=OL;g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle=col;g.lineWidth=w;g.stroke()};
+ // alas: plumas en capas, tonos apagados
+ for(const k of[0,1]){g.save();g.translate(-6,-44-bob);g.rotate(-.55-fl*.5-k*.35);
+  for(let q=0;q<6;q++){const L=30-q*3.2,wg=g.createLinearGradient(0,0,-L,0);wg.addColorStop(0,k?'rgba(205,205,215,.75)':'rgba(235,235,240,.95)');wg.addColorStop(1,k?'rgba(160,165,180,.4)':'rgba(190,195,210,.75)');g.fillStyle=wg;
+   g.beginPath();g.moveTo(0,q*1.4-2);g.quadraticCurveTo(-L*.6,q*2.2-7,-L,q*2.6-3);g.quadraticCurveTo(-L*.55,q*2.4+1,0,q*1.4+2);g.fill()}
+  g.strokeStyle='rgba(60,60,70,.45)';g.lineWidth=.8;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-16,-6,-30,-3);g.stroke();g.restore()}
+ // piernas con rodilla (la de atrás primero)
+ const hipY=-27-bob*.5;
+ const leg=(lx,r,col)=>{const a1=s.air?.35*(lx>0?1:-1)+.2:r*.55,kn=s.air?.6:Math.max(0,-r)*.9+.08;
+  const kx=lx+Math.sin(a1)*13,ky=hipY+Math.cos(a1)*13,fx=kx+Math.sin(a1-kn)*12,fy=ky+Math.cos(a1-kn)*12;
+  limb(lx,hipY,kx,ky,6.2,col);limb(kx,ky,fx,fy,5.2,col);g.fillStyle=boot;g.beginPath();g.moveTo(fx-3,fy-4);g.lineTo(fx+6.5,fy-1.5);g.lineTo(fx+6.5,fy+1.5);g.lineTo(fx-3.5,fy+1.5);g.closePath();g.fill();g.strokeStyle=OL;g.lineWidth=1;g.stroke();
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(kx-2.5,ky-1.5,5,3)};
+ leg(-3,run,shade(ch.c,.42));
+ // brazo de atrás con codo
+ const sw=s.run?-run*.7:Math.sin(tt*.06)*.08,shY=-45-bob;
+ {const ex=-4+Math.sin(sw)*10,ey=shY+Math.cos(sw)*10,hx=ex+Math.sin(sw-.5)*9,hy=ey+Math.cos(sw-.5)*9;limb(-4,shY,ex,ey,5,shade(ch.c,.5));limb(ex,ey,hx,hy,4.4,shade(ch.c,.5));g.fillStyle=shade(skin,.7);circ(g,hx,hy,2.4)}
+ leg(3,-run,dk);
+ // torso: hombros anchos, cintura, chaleco con placas
+ const T=-bob,tg=g.createLinearGradient(-11,0,11,0);tg.addColorStop(0,shade(suit,.55));tg.addColorStop(.5,shade(suit,1.05));tg.addColorStop(1,shade(suit,.7));
+ g.fillStyle=tg;g.beginPath();g.moveTo(-9,-47+T);g.quadraticCurveTo(0,-49.5+T,9,-47+T);g.quadraticCurveTo(11.5,-45+T,10,-38+T);g.lineTo(7,-27+T);g.quadraticCurveTo(0,-25+T,-7,-27+T);g.lineTo(-10,-38+T);g.quadraticCurveTo(-11.5,-45+T,-9,-47+T);g.closePath();g.fill();g.strokeStyle=OL;g.lineWidth=1.2;g.stroke();
+ g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=1;g.beginPath();g.moveTo(0,-46+T);g.lineTo(0,-30+T);g.moveTo(-8,-39+T);g.quadraticCurveTo(0,-36+T,8,-39+T);g.stroke();
+ g.fillStyle='rgba(255,255,255,.12)';g.beginPath();g.ellipse(3.5,-42+T,3,4.5,.3,0,7);g.fill();
+ g.fillStyle=shade(ch.a==='#26221a'?'#4a4438':ch.a,.6);g.fillRect(-7.5,-29+T,15,3.2);g.fillStyle='#b8b090';g.fillRect(-1.5,-29+T,3,3.2);g.fillStyle=shade(suit,.4);g.fillRect(3.5,-27+T,4,4);
+ if(ch.hat==='stinger'){g.fillStyle='rgba(30,26,20,.8)';g.fillRect(-9.5,-41+T,19,2.5);g.fillRect(-8.5,-35+T,17,2.5)}
+ // cuello y cabeza a escala real
+ g.fillStyle=shade(skin,.75);g.fillRect(-2.3,-52.5+T,4.6,5);
+ const hy=-57.5+T,hg=g.createRadialGradient(2,hy-2,1,0,hy,8);hg.addColorStop(0,shade(skin,1.08));hg.addColorStop(1,shade(skin,.72));
+ g.fillStyle=hg;g.beginPath();g.moveTo(-6,hy-3);g.quadraticCurveTo(-6,hy-8,0,hy-8);g.quadraticCurveTo(6.5,hy-8,6.5,hy-2);g.lineTo(7.6,hy+.5);g.lineTo(6.4,hy+1.3);g.quadraticCurveTo(6,hy+5,3,hy+6);g.quadraticCurveTo(-3,hy+6,-5.5,hy+2);g.closePath();g.fill();g.strokeStyle=OL;g.lineWidth=1;g.stroke();
+ g.fillStyle=shade(skin,.6);g.beginPath();g.ellipse(-3.6,hy,1.3,2,0,0,7);g.fill();
+ if(ch.hat==='crest'||ch.hat==='antenna'||ch.hat==='cap'){const vg=g.createLinearGradient(0,hy-4,0,hy+1);vg.addColorStop(0,shade(ch.a,1.2));vg.addColorStop(1,shade(ch.a,.6));g.fillStyle=vg;rr(g,0,hy-4,7.6,4.2,2);g.fillStyle='rgba(255,255,255,.55)';g.fillRect(3.5,hy-3.3,2.6,1)}
+ else{g.fillStyle='#2a1c14';g.fillRect(3.4,hy-2.4,1.6,1.4);g.strokeStyle='rgba(40,25,20,.75)';g.lineWidth=.9;g.beginPath();g.moveTo(2.4,hy-3.8);g.lineTo(5.8,hy-3.5);g.stroke()}
+ g.strokeStyle='rgba(70,35,30,.55)';g.lineWidth=.8;g.beginPath();g.moveTo(4,hy+3.3);g.lineTo(6.2,hy+3);g.stroke();
+ g.save();g.translate(0,hy);g.scale(.6,.6);g.translate(0,53);hat(g,ch,tt,0);g.restore();
+ // brazo de adelante: hombro, codo y mano con el arma
+ const ax=4,ay=-35-bob;
+ g.fillStyle=shade(suit,.85);g.beginPath();g.arc(3,shY+1,4,0,7);g.fill();
+ limb(3,shY+1,ax-1,ay+5,5,suit);limb(ax-1,ay+5,ax+5,ay+1,4.4,suit);
  g.save();g.translate(ax-(s.kick||0)*4,ay);
  if(ch.wpn==='hammer')g.rotate(s.atk>0?(-1.8+(1-s.atk)*2.6):-.3);
  weapon(g,ch,tt);g.restore();
- g.fillStyle=ch.c2;g.beginPath();g.arc(ax+6,ay+2,4,0,7);g.fill();g.strokeStyle=OL;g.lineWidth=1;g.stroke();
+ g.fillStyle=skin;g.beginPath();g.arc(ax+6,ay+2,2.8,0,7);g.fill();g.strokeStyle=OL;g.lineWidth=.8;g.stroke();
  g.restore();
 }
 function hat(g,ch,tt,b){const y=-53-b;
@@ -538,13 +592,13 @@ function hat(g,ch,tt,b){const y=-53-b;
  }}
 function weapon(g,ch,tt){g.lineWidth=2;
  switch(ch.wpn){
- case'rifle':g.fillStyle='#333';g.fillRect(0,-4,34,7);g.fillStyle=ch.a;g.fillRect(20,-6,8,3);g.fillRect(4,2,6,8);break;
+ case'rifle':{const m=g.createLinearGradient(0,-4,0,4);m.addColorStop(0,'#6b6f78');m.addColorStop(1,'#1f2126');g.fillStyle=m;g.fillRect(-6,-3,10,6);g.fillRect(2,-4,22,7);g.fillRect(24,-2,12,3);g.fillStyle='#2a2c31';g.fillRect(6,2,4,7);g.fillRect(14,3,3,5);g.fillStyle='#14161a';g.fillRect(10,-7,10,3);g.fillStyle='rgba(120,200,255,.6)';g.fillRect(18,-6.5,2,2)}break;
  case'flamer':g.fillStyle='#555';g.fillRect(0,-5,26,9);g.fillStyle='#ff5a1f';rr(g,-16,-12,12,22,5);break;
  case'xbow':g.fillStyle='#6b4a2a';g.fillRect(0,-3,26,6);g.strokeStyle='#bff4ff';g.lineWidth=3;g.beginPath();g.arc(22,0,12,-1.3,1.3);g.stroke();break;
- case'pistol':g.fillStyle='#3a3a52';g.fillRect(0,-4,20,8);g.fillRect(2,2,6,8);g.fillStyle='#5cf2ff';g.fillRect(16,-3,6,6);break;
+ case'pistol':{const m=g.createLinearGradient(0,-4,0,4);m.addColorStop(0,'#7a7e88');m.addColorStop(1,'#25272d');g.fillStyle=m;g.fillRect(0,-4,18,6);g.fillStyle='#2a2c31';g.fillRect(2,1,5,8);g.fillStyle='#5cf2ff';g.fillRect(17,-3,3,4)}break;
  case'hammer':g.fillStyle='#6b4a2a';g.fillRect(-3,-36,6,42);g.fillStyle='#9aa0aa';rr(g,-14,-48,28,18,4);g.fillStyle='#ff3d3d';g.fillRect(-14,-42,28,4);break;
  case'shuriken':g.fillStyle='#e6e0ff';g.save();g.translate(10,0);g.rotate(tt*.2);star(g,0,0,9,3);g.restore();break;
- case'launcher':g.fillStyle='#3f6a2a';rr(g,-4,-7,34,13,4);g.fillStyle='#222';g.fillRect(28,-6,5,11);break;
+ case'launcher':{const m=g.createLinearGradient(0,-7,0,6);m.addColorStop(0,'#6a7d4a');m.addColorStop(1,'#2a3a1c');g.fillStyle=m;rr(g,-6,-6,36,11,3);g.fillStyle='#1b1d20';g.fillRect(28,-7,5,13);g.fillRect(6,4,4,7);g.fillStyle='rgba(0,0,0,.3)';g.fillRect(-6,-1,36,1.5)}break;
  case'boomerang':g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.moveTo(4,-10);g.lineTo(14,0);g.lineTo(4,10);g.stroke();break;
  case'staff':g.fillStyle='#7a5530';g.fillRect(6,-30,5,46);g.fillStyle='#c6ff4d';circ(g,8.5,-32,6);break;
  case'laser':g.fillStyle='#c9c9d6';rr(g,-2,-7,32,13,5);g.fillStyle='#ff4fa0';g.fillRect(26,-4,8,7);break;
@@ -557,7 +611,7 @@ function star(g,x,y,r,n=4){g.beginPath();for(let i=0;i<n*2;i++){const a=i*Math.P
 const cv=$('cv'),ctx=cv.getContext('2d');let SC=1,R=null,REND=null,THREEP=null;
 function resize(){const dpr=Math.min(devicePixelRatio||1,2),s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);SC=s*dpr;if(R)raceResize()}
 addEventListener('resize',resize);resize();
-let G=null,scr='title';
+let G=null,scr='home';
 const TAGC=['#ff4d5e','#4fb0ff','#5be37a','#ffd23a'],TEAMC=['#ff4d5e','#4fb0ff'];
 const teamName=i=>t(i?'blue':'red');
 const CD=180; // cuenta regresiva: 3 segundos a 60 fps
@@ -847,11 +901,12 @@ function racerMesh(ch,label,col){const g=new THREE.Group();
  const belly=add(S(.3,14,10),dark,0,.82,0);belly.scale.set(1.05,.7,.8);
  add(new THREE.TorusGeometry(.3,.05,8,18),acc,0,.84,0).rotation.x=Math.PI/2;
  // cabeza con cara
- const head=add(S(.27,18,14),skin,0,1.72,0);head.scale.set(1,1.05,1);
- add(S(.075,10,8),mat('#ffffff'),-.1,1.75,-.22);add(S(.075,10,8),mat('#ffffff'),.1,1.75,-.22);
- add(S(.035,8,6),mat('#111111'),-.1,1.75,-.29);add(S(.035,8,6),mat('#111111'),.1,1.75,-.29);
- const hel=add(new THREE.SphereGeometry(.3,18,12,0,Math.PI*2,0,Math.PI*.5),acc,0,1.76,.02);hel.scale.set(1,.85,1.05);
- add(new THREE.SphereGeometry(.31,14,6,Math.PI*.15,Math.PI*.7,Math.PI*.42,Math.PI*.16),mat('#9fe8ff',1),0,1.74,0).rotation.y=Math.PI;
+ add(new THREE.CylinderGeometry(.08,.09,.14,10),skin,0,1.52,0);
+ const head=add(S(.2,18,14),skin,0,1.7,0);head.scale.set(.92,1.12,1);
+ add(S(.025,8,6),mat('#20140e'),-.07,1.73,-.18);add(S(.025,8,6),mat('#20140e'),.07,1.73,-.18);
+ add(new THREE.ConeGeometry(.03,.07,6),skin,0,1.68,-.2).rotation.x=-Math.PI/2;
+ const hel=add(new THREE.SphereGeometry(.22,18,12,0,Math.PI*2,0,Math.PI*.5),acc,0,1.74,.02);hel.scale.set(1,.85,1.05);
+ add(new THREE.SphereGeometry(.225,14,6,Math.PI*.2,Math.PI*.6,Math.PI*.36,Math.PI*.12),new THREE.MeshLambertMaterial({color:'#9fe8ff',transparent:true,opacity:.55}),0,1.72,0).rotation.y=Math.PI;
  // brazos con hombro como pivote
  const arms=[-1,1].map(d=>{const p=new THREE.Group();p.position.set(d*.42,1.4,0);g.add(p);add(S(.13,10,8),acc,0,0,0,p);limb(p,.09,.55,body);add(S(.11,10,8),skin,0,-.62,0,p);return p});
  add(new THREE.CylinderGeometry(.06,.07,.6,10),acc,0,-.62,-.28,arms[1]).rotation.x=Math.PI/2;
@@ -1067,12 +1122,12 @@ function copyTxt(txt,el,msg){const ok=()=>{if(el)el.textContent=msg};try{navigat
 function hashCode(){const m=/^#sala-([a-z0-9]{4})$/i.exec(location.hash||'');return m?m[1].toUpperCase():null}
 function autoJoin(){const c=hashCode();if(!c||NET.role)return;show('online');NET.status='wait';renderOnline();joinRoom(c)}
 addEventListener('hashchange',autoJoin);
-async function getRoom(){try{if(!window.claude||!window.claude.use)return null;return await Promise.race([window.claude.use('room'),new Promise(r=>setTimeout(()=>r(null),9000))])}catch(e){return null}}
+async function getRoom(){try{if(!window.claude||!window.claude.use)return null;return await Promise.race([window.claude.use('room'),new Promise(r=>setTimeout(()=>r(null),75000))])}catch(e){return null}}
 function netSend(patch){if(!NET.room)return;try{NET.room.presence(patch).catch(()=>{})}catch(e){}}
 async function createRoom(){NET.status='wait';renderOnline();const rm=await getRoom();if(!rm){NET.status='none';return renderOnline()}
  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let code='';for(let i=0;i<4;i++)code+=A[Math.floor(Math.random()*A.length)];
  try{NET.room=await rm.join('warfly-'+code.toLowerCase())}catch(e){NET.status='err';return renderOnline()}
- NET.role='host';NET.code=code;NET.status='host';NET.room.onPeers(onNetPeers);netSend({r:'h',code,ph:'lobby',m:null,s:null,res:null});renderOnline()}
+ NET.role='host';NET.code=code;NET.status='host';NET.room.onPeers(onNetPeers);netSend({r:'h',code,ph:'lobby',m:null,s:null,res:null});renderOnline();if(NET.autoCopy){NET.autoCopy=false;$('copyInv')&&$('copyInv').click()}}
 async function joinRoom(code){code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);if(code.length<4)return;NET.status='wait';renderOnline();const rm=await getRoom();if(!rm){NET.status='none';return renderOnline()}
  try{NET.room=await rm.join('warfly-'+code.toLowerCase())}catch(e){NET.status='err';return renderOnline()}
  NET.role='guest';NET.code=code;NET.status='guest';NET.room.onPeers(onNetPeers);netSend({r:'g',ch:NET.ch,i:0,tn:0});renderOnline()}
@@ -1092,7 +1147,7 @@ function onNetPeers(c){NET.peers=c.peers;const me=c.peers.find(p=>p.isMe&&p.same
   else if(P.ph==='res'&&P.res){if(P.res.id!==NET.gres){NET.gres=P.res.id;showResults(P.res.title,P.res.rows)}}
   else if(P.ph==='lobby'){if(scr==='none'||scr==='results'){stopAll();NET.gmid=null;show('online')}if(scr==='online')renderOnline()}}}
 function guestKey(code){if(['KeyA','ArrowLeft'].includes(code))guestCh(-1);if(['KeyD','ArrowRight'].includes(code))guestCh(1)}
-function guestCh(d){NET.ch=(NET.ch+d+CH.length)%CH.length;netSend({ch:NET.ch});renderOnline()}
+function guestCh(d){NET.ch=(NET.ch+d+CH.length)%CH.length;saveFav(NET.ch);netSend({ch:NET.ch});renderOnline()}
 function startGuestMatch(m){stopAll();cfg.mode='friends';
  const pl=m.pl.map(s=>({...s,dev:s.cpu?'cpu':(s.peer===NET.me?'me':'net')}));
  if(m.game==='battle'){newGame({map:m.map,lives:m.lives,teams:m.teams,diff:1,players:pl,guest:true});show('none')}
@@ -1139,7 +1194,7 @@ function renderOnline(){const B=$('onBox');let h=`<h2>${t('onT')}</h2>`;
  else{h+=`<p>${t('onD')}</p><div class="row"><button class="big" id="mkRoom">${t('create')}</button></div><p style="margin:16px 0 6px">${t('join')}:</p>
   <div class="row"><input class="txt" id="codeIn" maxlength="4" autocapitalize="characters" autocorrect="off" spellcheck="false" inputmode="text" placeholder="${t('codeP')}" autocomplete="off"><button id="joinB">${t('join')}</button></div>
   <p style="font-size:14px">${t('needAccess')}</p>`}
- h+=`<div class="row" style="margin-top:14px"><button data-go="title">${t('back')}</button></div>`;
+ h+=`<div class="row" style="margin-top:14px"><button data-go="home">${t('back')}</button></div>`;
  B.innerHTML=h;bindGo(B);B.querySelectorAll('[data-start]').forEach(bindStart);
  const q=id=>B.querySelector('#'+id);
  if(q('mkRoom'))q('mkRoom').onclick=createRoom;
@@ -1157,6 +1212,7 @@ function frame(now){
  if(R)renderRace();else if(G)render();
  if(scr==='lobby'){lobbyPads();drawPreviews()}
  if(scr==='online'&&NET.role==='guest')drawGuestPreview();
+ if(scr==='home')drawHome();if(scr==='chars')drawChars();
  guestInput();
  if(scr==='none'&&!canPause()&&((escT&&now-escT>900)||(tqT&&now-tqT>900))){escT=tqT=0;quitToMenu()}
  if(scr==='none'&&!G&&!R)startDemo();
@@ -1166,7 +1222,7 @@ function frame(now){
 /* ================= MENÚS ================= */
 function show(id){scr=id;if(id!=='none'&&document.pointerLockElement)try{document.exitPointerLock()}catch(_){};document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
  if(id==='none')Music.stop();else if(id!=='pause'&&AC)Music.start();updateTouchUI()}
-function bindGo(root){root.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g==='title'||g==='lobby'||g==='maps'){if(R)stopRace();if(!G||!G.demo)if(!R)startDemo()}if(g==='lobby')renderLobby();if(g==='maps')renderMaps();if(g==='title'&&NET.role==='host')netSend({ph:'lobby'});show(g)})}
+function bindGo(root){root.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g==='title'||g==='home'||g==='lobby'||g==='maps'){if(R)stopRace();if(!G||!G.demo)if(!R)startDemo()}if(g==='lobby')renderLobby();if(g==='maps')renderMaps();if((g==='title'||g==='home')&&NET.role==='host')netSend({ph:'lobby'});show(g)})}
 bindGo(document);
 function bindStart(b){b.onclick=()=>{const[g,m]=b.dataset.start.split(':');openLobby(g,m)}}
 document.querySelectorAll('[data-start]').forEach(bindStart);
@@ -1226,11 +1282,65 @@ $('slots').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b
  if(d.team){const s=cfg.slots[d.team];s.team=1-s.team}
  renderLobby()};
 $('opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.opt,v=b.dataset.v;cfg[k]=v==='true'?true:v==='false'?false:+v;renderLobby()};
-function cyc(i,d){const s=cfg.slots[i];if(s.dev.startsWith('n:'))return;s.ch=(s.ch+d+CH.length)%CH.length}
+function cyc(i,d){const s=cfg.slots[i];if(s.dev.startsWith('n:'))return;s.ch=(s.ch+d+CH.length)%CH.length;if(i===0)saveFav(s.ch)}
 function lobbyKey(code){cfg.slots.forEach((s,i)=>{const m=KB[s.dev];if(!m)return;if(m.l.includes(code)){cyc(i,-1);renderLobby()}if(m.r.includes(code)){cyc(i,1);renderLobby()}})}
 const padPrev={};
 function lobbyPads(){cfg.slots.forEach((s,i)=>{if(s.dev[0]!=='g')return;const I=readDev(s.dev),pv=padPrev[i]||{};if(I.l&&!pv.l){cyc(i,-1);renderLobby()}if(I.r&&!pv.r){cyc(i,1);renderLobby()}padPrev[i]=I})}
 let pt=0;
+let FAV=0;try{const v=+localStorage.getItem('warfly-ch');if(v>=0&&v<CH.length)FAV=v|0}catch(e){}
+function saveFav(i){FAV=i;try{localStorage.setItem('warfly-ch',i)}catch(e){}}
+function setFav(i){i=(i+CH.length)%CH.length;saveFav(i);if(!cfg.slots[0].dev.startsWith('n:'))cfg.slots[0].ch=i;if(NET.role!=='host'){NET.ch=i;if(NET.role==='guest')netSend({ch:i})}renderHome()}
+function renderHome(){const c=CH[FAV];$('hName').textContent=c.n;$('hInfo').innerHTML=`<b>${t('weapon')}:</b> ${tx(c.wn)} · <b>${t('damage')}:</b> ${c.d}`}
+function partyChs(){if(NET.role==='host')return cfg.slots.filter(s=>s.dev.startsWith('n:')).map(s=>s.ch);if(NET.role==='guest'){const P=NET.host&&NET.host.presence;return P?[-1]:[]}return[]}
+let HBG=null;
+function homeBgStatic(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),r=mulberry(77),hz=h*.62;
+ let gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#0d0a2e');gr.addColorStop(.45,'#3b1a5e');gr.addColorStop(.8,'#b2405e');gr.addColorStop(1,'#ff9a52');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ for(let i=0;i<180;i++){g.fillStyle=`rgba(255,255,255,${r()*.8})`;g.fillRect(r()*w,r()*hz*.55,r()<.1?2:1,r()<.1?2:1)}
+ const sg=g.createRadialGradient(w*.5,hz,10,w*.5,hz,h*.5);sg.addColorStop(0,'rgba(255,220,150,.95)');sg.addColorStop(.12,'rgba(255,170,90,.6)');sg.addColorStop(1,'rgba(255,120,80,0)');g.fillStyle=sg;g.fillRect(0,0,w,h);
+ g.fillStyle='#ffe2a8';g.beginPath();g.arc(w*.5,hz,h*.07,Math.PI,0);g.fill();
+ const ridge=(base,amp,col,f2)=>{g.fillStyle=col;g.beginPath();g.moveTo(0,h);for(let x=0;x<=w;x+=w/60)g.lineTo(x,base-Math.abs(Math.sin(x*f2/w*9+base))*amp-r()*amp*.15);g.lineTo(w,h);g.fill()};
+ ridge(hz+4,h*.12,'#6d2c56',1);ridge(hz+h*.05,h*.09,'#4a1d48',1.7);
+ gr=g.createLinearGradient(0,hz+h*.05,0,h);gr.addColorStop(0,'#2b1240');gr.addColorStop(1,'#0e0718');g.fillStyle=gr;g.fillRect(0,hz+h*.08,w,h);
+ // islas flotantes lejanas con cascadas
+ for(const[ix,iy,iw]of[[.12,.3,.16],[.84,.24,.2],[.3,.16,.09],[.66,.12,.07]]){const x=ix*w,y=iy*h,ww=iw*w;g.fillStyle='#2c1a3f';g.beginPath();g.moveTo(x-ww/2,y);g.lineTo(x+ww/2,y);g.lineTo(x+ww*.15,y+ww*.55);g.lineTo(x-ww*.1,y+ww*.45);g.closePath();g.fill();g.fillStyle='#4f7a4a';g.fillRect(x-ww/2,y-ww*.04,ww,ww*.05);
+  g.fillStyle='rgba(170,220,255,.35)';g.fillRect(x+ww*.2,y,ww*.03,ww*.7);g.fillStyle='#1f1430';for(let k=0;k<3;k++){const tx=x-ww*.3+k*ww*.25;g.beginPath();g.moveTo(tx,y-ww*.03);g.lineTo(tx+ww*.06,y-ww*.03);g.lineTo(tx+ww*.03,y-ww*.22);g.fill()}}
+ // escenario circular de piedra y metal
+ const cx=w*.5,cy=h*.74,rw=Math.min(w*.42,h*.9),rh=rw*.16;
+ g.fillStyle='#1c1230';g.beginPath();g.ellipse(cx,cy+rh*.6,rw,rh,0,0,7);g.fill();g.fillRect(cx-rw,cy,rw*2,rh*.6);
+ gr=g.createLinearGradient(0,cy-rh,0,cy+rh);gr.addColorStop(0,'#6a5a8a');gr.addColorStop(1,'#2e2348');g.fillStyle=gr;g.beginPath();g.ellipse(cx,cy,rw,rh,0,0,7);g.fill();
+ g.strokeStyle='rgba(255,210,58,.7)';g.lineWidth=3;g.beginPath();g.ellipse(cx,cy,rw*.92,rh*.92,0,0,7);g.stroke();g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=1.5;for(let k=0;k<16;k++){const a=k/16*Math.PI*2;g.beginPath();g.moveTo(cx+Math.cos(a)*rw*.35,cy+Math.sin(a)*rh*.35);g.lineTo(cx+Math.cos(a)*rw*.92,cy+Math.sin(a)*rh*.92);g.stroke()}
+ g.fillStyle='rgba(255,59,78,.85)';g.beginPath();g.ellipse(cx,cy,rw*.3,rh*.3,0,0,7);g.fill();g.fillStyle='rgba(255,255,255,.25)';g.beginPath();g.ellipse(cx,cy-rh*.05,rw*.22,rh*.18,0,0,7);g.fill();
+ return{c,cx,cy,rw,rh}}
+function drawHomeBg(){const cv=$('hbg'),d=Math.min(devicePixelRatio||1,1.5),w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(!w||!h)return;
+ if(cv.width!==w||cv.height!==h||!HBG){cv.width=w;cv.height=h;HBG=homeBgStatic(w,h)}
+ const g=cv.getContext('2d'),T=pt;g.drawImage(HBG.c,0,0);
+ // nubes que pasan
+ g.fillStyle='rgba(255,190,200,.12)';for(let k=0;k<5;k++){const x=((k*0.27+T*.0004*(1+k*.2))%1.3-.15)*w,y=h*(.18+k*.07);g.beginPath();g.ellipse(x,y,w*.12,h*.025,0,0,7);g.fill()}
+ // focos que barren el cielo
+ for(const sd of[-1,1]){const bx=HBG.cx+sd*HBG.rw*1.05,by=HBG.cy,a=-Math.PI/2+sd*(.35+Math.sin(T*.012+sd)*.25),L=h*1.1;g.save();g.translate(bx,by);g.rotate(a);const bg2=g.createLinearGradient(0,0,L,0);bg2.addColorStop(0,'rgba(255,240,200,.35)');bg2.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=bg2;g.beginPath();g.moveTo(0,-4);g.lineTo(L,-L*.09);g.lineTo(L,L*.09);g.lineTo(0,4);g.fill();g.restore();
+  g.fillStyle='#2a2040';g.fillRect(bx-8,by-10,16,20);g.fillStyle='#fff3c0';g.beginPath();g.arc(bx,by-10,6,0,7);g.fill()}
+ // banderas con el logo flameando
+ for(const sd of[-1,1]){const px=HBG.cx+sd*HBG.rw*.78,py=HBG.cy-HBG.rh*.2,ph=h*.32;g.fillStyle='#3a3050';g.fillRect(px-2,py-ph,4,ph);g.fillStyle='#ff3b4e';g.beginPath();g.moveTo(px,py-ph);for(let k=0;k<=10;k++){const fx=px-sd*k*h*.012,fy=py-ph+Math.sin(T*.12+k*.7)*h*.006;g.lineTo(fx,fy)}for(let k=10;k>=0;k--){const fx=px-sd*k*h*.012,fy=py-ph+h*.07+Math.sin(T*.12+k*.7)*h*.006;g.lineTo(fx,fy)}g.fill();
+  g.fillStyle='#ffd23a';g.font=`${Math.round(h*.022)}px "Russo One"`;g.textAlign='center';g.fillText('W.F',px-sd*h*.06,py-ph+h*.045)}
+ // chispas que suben
+ for(let k=0;k<40;k++){const sx=(Math.sin(k*91.7)*.5+.5)*w,sp=(T*(.6+k%5*.15)+k*37)%(h*.8),y=h*.95-sp;g.fillStyle=`rgba(255,${150+k%4*25},80,${.7*(1-sp/(h*.8))})`;g.fillRect(sx+Math.sin(T*.03+k)*10,y,2,2)}}
+function drawHome(){pt++;drawHomeBg();const c=$('hpv'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,400,400);g.setTransform(4,0,0,4,0,0);drawFighter(g,CH[FAV],50,86,1,pt,{air:true});
+ const pc=partyChs();for(let k=1;k<=3;k++){const cv=$('ps'+k);if(!cv)continue;const q=cv.getContext('2d'),ch=pc[k-1];q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,300,300);
+  const lb=cv.nextElementSibling,txt=ch==null?'+ '+t('inviteShort'):ch<0?t('hostShort'):CH[ch].n;if(lb.textContent!==txt)lb.textContent=txt;
+  if(ch!=null&&ch>=0){q.setTransform(3,0,0,3,0,0);drawFighter(q,CH[ch],50,86,k===2?-1:1,pt+k*30,{air:true})}
+  else{q.fillStyle='rgba(255,255,255,.08)';q.beginPath();q.ellipse(150,250,80,18,0,0,7);q.fill();q.fillStyle='rgba(255,255,255,.12)';q.beginPath();q.arc(150,95,34,0,7);q.fill();q.beginPath();q.moveTo(105,240);q.quadraticCurveTo(100,140,150,135);q.quadraticCurveTo(200,140,195,240);q.fill();
+   if(ch==null){q.fillStyle='rgba(255,210,58,.9)';q.beginPath();q.arc(150,170,30+Math.sin(pt*.08)*2,0,7);q.fill();q.fillStyle='#1b1030';q.fillRect(146,150,8,40);q.fillRect(130,166,40,8)}}}}
+function renderChars(){$('chGrid').innerHTML=CH.map((c,i)=>`<button class="chc${i===FAV?' sel':''}" data-ch="${i}"><canvas id="cp${i}" width="200" height="200"></canvas><b>${c.n}</b><small>${tx(c.wn)}</small><small>${t('damage')}: ${c.d}</small></button>`).join('');
+ $('chGrid').querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{setFav(+b.dataset.ch);show('home')})}
+function drawChars(){pt++;CH.forEach((ch,i)=>{const c=$('cp'+i);if(!c)return;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,200,200);g.setTransform(2,0,0,2,0,0);drawFighter(g,ch,50,84,1,pt+i*9,{air:true})})}
+function homeOnline(copy){renderOnline();show('online');if(NET.role==='host'){if(copy)$('copyInv')&&$('copyInv').click();return}if(NET.role)return;NET.autoCopy=!!copy;createRoom()}
+$('hPlay').onclick=()=>show('title');
+document.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{const pc=partyChs();if(pc[+b.dataset.ps-1]==null)homeOnline(true)});
+$('hGroup').onclick=()=>homeOnline(false);
+$('hInvite').onclick=()=>homeOnline(true);
+$('hJoin').onclick=()=>{renderOnline();show('online');const i=$('codeIn');if(i)i.focus()};
+$('hPrev').onclick=()=>setFav(FAV-1);$('hNext').onclick=()=>setFav(FAV+1);
+$('goChars').onclick=()=>{renderChars();show('chars')};
 function drawPreviews(){pt++;cfg.slots.forEach((s,i)=>{const c=$('pv'+i);if(!c)return;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,260,260);g.setTransform(2.6,0,0,2.6,0,0);drawFighter(g,CH[s.ch],50,82,1,pt+i*20,{air:true})})}
 function drawGuestPreview(){pt++;const c=$('gpv');if(!c)return;const g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,240);g.setTransform(2.4,0,0,2.4,0,0);drawFighter(g,CH[NET.ch],50,82,1,pt,{air:true})}
 $('toMaps').onclick=()=>{if(validate()){renderMaps();show('maps')}};
@@ -1265,7 +1375,7 @@ function resume(){show('none');last=performance.now()}
 $('resume').onclick=resume;$('restart').onclick=startMatch;
 $('quit').onclick=quitToMenu;
 function quitToMenu(){if(NET.role==='guest'){leaveRoom();stopAll();startDemo();renderOnline();show('online');return}
- stopAll();startDemo();if(NET.role==='host'){netSend({ph:'lobby'});renderOnline();show('online')}else show('title')}
+ stopAll();startDemo();if(NET.role==='host'){netSend({ph:'lobby'});renderOnline();show('online')}else show('home')}
 function showResults(title,rows){
  $('winTxt').textContent=title;
  $('resList').innerHTML=rows.map(r=>`<div style="border-color:${esc(r.c)}"><span>${esc(r.a)}</span><span>${esc(r.b)}</span></div>`).join('');
@@ -1280,7 +1390,7 @@ function showResults(title,rows){
  show('results');
 }
 function activeLocalDevs(){if(R)return R.ps.filter(p=>p.view!=null).map(p=>p.dev);if(G&&!G.demo)return G.ps.map(p=>p.dev);return[]}
-applyLang();startDemo();requestAnimationFrame(frame);autoJoin();
+cfg.slots[0].ch=FAV;NET.ch=FAV;applyLang();renderHome();startDemo();requestAnimationFrame(frame);autoJoin();
 }
 </script>
 </body>
